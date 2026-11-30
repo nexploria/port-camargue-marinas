@@ -129,7 +129,9 @@ water=[w['p'] for w in W if w['c']=='w']
 piers_other=[w['p'] for w in W if w['c']=='p' and not (w['n'] and len(w['n'])<=2)]
 for it in items:
     if it['g'] is None: del it['g']
-data=dict(items=items,pontoons=pontoons,land=land,roads=rd,water=water,piers=piers_other)
+import os
+berths=json.load(open('data/berths.json')) if os.path.exists('data/berths.json') else {}
+data=dict(berths=berths,items=items,pontoons=pontoons,land=land,roads=rd,water=water,piers=piers_other)
 s=json.dumps(data,ensure_ascii=False,separators=(',',':'))
 open('data/data.json','w').write(s)
 print(len(items),'items',len(pontoons),'pontoons',len(s),'bytes')

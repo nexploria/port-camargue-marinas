@@ -16,7 +16,11 @@
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1a24);--ink:light-dark(#0d2b45,#e8eef3);--muted:light-dark(#4f6475,#9fb1bf);--line:light-dark(#d9e2e8,#24384a);--panel:light-dark(#ffffff,#132332);--chip:light-dark(#eef4f7,#1b3043);--acc:#ff6b1a;--sea:#bcd9e3;--navy:#0d2b45}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%;margin:0}
+html,body{height:100%;margin:0;overflow:hidden}
+#panel{display:flex;flex-direction:column;min-height:0;max-height:100%;overflow:hidden}
+#panel .head{flex:none}
+#list{flex:1 1 auto;min-height:0}
+#det{flex:1 1 auto;min-height:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow:hidden}
 #map{position:absolute;inset:0;background:var(--sea)}
 .leaflet-container{font:inherit;background:var(--sea)}
@@ -60,6 +64,14 @@ select{font:inherit;font-size:16px;width:100%;padding:9px;border-radius:8px;bord
 ol.steps{margin:8px 0 0;padding-left:20px;font-size:14px}
 ol.steps li{margin:2px 0}
 .note{font-size:13px;color:var(--muted);margin-top:8px}
+.goto{display:flex;align-items:center;gap:8px;margin:6px 0 2px;font-size:15px}.goto label{color:var(--muted)}.goto input{width:84px;font:inherit;font-size:16px;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);min-height:44px}.goto .btn{min-height:44px;padding:8px 14px}
+.releve{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}.releve summary{font:600 16px Barlow,system-ui,sans-serif;cursor:pointer;min-height:36px;display:flex;align-items:center}
+.sv{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.sv label,.svn{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}.svn{margin-top:8px}
+.sv input,.svn input{font:inherit;font-size:16px;padding:9px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);min-height:44px}
+#sv-out{width:100%;min-height:120px;margin-top:8px;font:13px/1.4 ui-monospace,monospace;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.leaflet-tooltip.bn{background:none;border:0;box-shadow:none;padding:0;font:600 10px/1 "Barlow Condensed",system-ui,sans-serif;color:#0d2b45;text-shadow:0 0 3px #bcd9e3,0 0 3px #bcd9e3}.leaflet-tooltip.bn::before{display:none}
+.leaflet-tooltip.bn.bsel{font-size:14px;color:#fff;background:#ff6b1a;border-radius:4px;padding:1px 4px;text-shadow:none}
+#map.z-mid .bn:not(.bsel){display:none}
 .back{border:0;background:none;color:var(--muted);font:600 14px Barlow,system-ui,sans-serif;cursor:pointer;padding:0;min-height:32px}
 #tools{position:absolute;z-index:1000;right:12px;top:12px;display:flex;flex-direction:column;gap:8px}
 .tb{width:48px;height:48px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);display:grid;place-items:center;cursor:pointer;box-shadow:0 4px 14px rgba(13,43,69,.18)}
@@ -94,7 +106,7 @@ ol.steps li{margin:2px 0}
  <div class="card" id="panel">
   <div class="head">
    <div class="brand"><h1>Marinas de Port Camargue</h1><span>Plan · recherche · itinéraire</span></div>
-   <div class="sbox"><input id="q" type="search" autocomplete="off" placeholder="Marina, ponton (ex. Les Naïades, K, IC II)…" aria-label="Rechercher une marina ou un ponton"><button id="clr" aria-label="Effacer">×</button></div>
+   <div class="sbox"><input id="q" type="search" autocomplete="off" placeholder="Marina, ponton ou place (ex. Les Naïades, K23)…" aria-label="Rechercher une marina, un ponton ou une place"><button id="clr" aria-label="Effacer">×</button></div>
    <div class="chips" role="group" aria-label="Filtrer">
     <button class="chip" data-f="all" aria-pressed="true">Tout</button>
     <button class="chip" data-f="marina" aria-pressed="false">Marinas</button>
@@ -125,7 +137,7 @@ const STOP=new Set(['marina','marinas','marine','marines','residence','residence
 const ROM={'1':'i','2':'ii','3':'iii','4':'iv','5':'v'};
 const toks=s=>norm(s).split(' ').filter(t=>t&&!STOP.has(t)).map(t=>ROM[t]||t);
 const slug=s=>norm(s).replace(/ /g,'-');
-const CAT={marina:'Marina / résidence',ponton:'Ponton',service:'Service',quai:'Quai, darse, plage',hotel:'Hôtel',commerce:'Commerces'};
+const CAT={place:'Place à quai',marina:'Marina / résidence',ponton:'Ponton',service:'Service',quai:'Quai, darse, plage',hotel:'Hôtel',commerce:'Commerces'};
 const ICO={marina:'M',ponton:'',service:'S',quai:'Q',hotel:'H',commerce:'C'};
 const fmtD=m=>m<1000?Math.round(m/10)*10+' m':(m/1000).toFixed(1).replace('.',',')+' km';
 const fmtT=s=>{const m=Math.max(1,Math.round(s/60));return m<60?m+' min':Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')};
@@ -137,6 +149,28 @@ D.items.forEach(it=>ALL.push({id:slug(it.n),name:it.n,cat:it.c,p:it.p,g:it.g,ali
 D.pontoons.forEach(pt=>ALL.push({id:'ponton-'+slug(pt.n),name:'Ponton '+pt.n,short:pt.n,cat:'ponton',p:pt.m,lines:pt.l,basin:pt.b,len:pt.len,road:pt.r,root:pt.root,tip:pt.tip,approx:pt.approx,alias:['ponton '+pt.n,'quai '+pt.n]}));
 ALL.forEach(o=>{o.key=norm(o.name);o.tk=toks(o.name);o.akeys=(o.alias||[]).map(norm)});
 const BYID=Object.fromEntries(ALL.map(o=>[o.id,o]));
+
+/* ---------- places (anneaux) sur les pontons ---------- */
+const PONS=ALL.filter(o=>o.cat==='ponton');
+const PBY=Object.fromEntries(PONS.map(o=>[norm(o.short),o]));
+const toM=p=>[p[1]*0.8065,p[0]*1.1119],fromM=q=>[q[1]/1.1119,q[0]/0.8065];
+function mainLine(o){if(o._ml)return o._ml;let best=null,bl=-1;for(const l of o.lines){let s=0;for(let i=1;i<l.length;i++)s+=M(l[i-1],l[i]);if(s>bl){bl=s;best=l}}
+ const q=best.slice();if(M(q[0],o.root)>M(q[q.length-1],o.root))q.reverse();const m=q.map(toM),cum=[0];for(let i=1;i<m.length;i++)cum.push(cum[i-1]+Math.hypot(m[i][0]-m[i-1][0],m[i][1]-m[i-1][1]));return o._ml={m,cum,L:cum[cum.length-1]}}
+function along(o,d,side,off){const {m,cum,L}=mainLine(o);d=Math.max(0,Math.min(L,d));let i=1;while(i<cum.length-1&&cum[i]<d)i++;const t=(d-cum[i-1])/((cum[i]-cum[i-1])||1),a=m[i-1],b=m[i],dx=b[0]-a[0],dy=b[1]-a[1],n=Math.hypot(dx,dy)||1,k=(off??4.5)*side;return fromM([a[0]+t*dx-dy/n*k,a[1]+t*dy+dx/n*k])}
+function project(o,p){const {m,cum}=mainLine(o),q=toM(p);let best=[1e9,0];for(let i=1;i<m.length;i++){const a=m[i-1],b=m[i],dx=b[0]-a[0],dy=b[1]-a[1],L2=dx*dx+dy*dy||1,t=Math.max(0,Math.min(1,((q[0]-a[0])*dx+(q[1]-a[1])*dy)/L2)),x=a[0]+t*dx,y=a[1]+t*dy,dd=Math.hypot(q[0]-x,q[1]-y);if(dd<best[0])best=[dd,cum[i-1]+t*Math.sqrt(L2)]}return best[1]}
+let LOCAL={};try{LOCAL=JSON.parse(localStorage.getItem('pc-releve')||'{}')||{}}catch(e){LOCAL={}}
+function saveLocal(){try{localStorage.setItem('pc-releve',JSON.stringify(LOCAL))}catch(e){}}
+// convention par défaut (à confirmer par le relevé terrain) : place 1 côté quai, impairs à gauche en regardant le bout du ponton, une place tous les 4 m de chaque côté
+function cfg(o){const L=mainLine(o).L,base=(D.berths||{})[o.short]||{},loc=LOCAL[o.short]||{},c=Object.assign({first:1,odd:'g',sides:'2'},base,loc);
+ c.first=+c.first||1;if(!c.last){const per=Math.max(1,Math.floor((L-7)/4));c.last=c.first-1+(c.sides==='2'?per*2:per)}c.last=+c.last;
+ if(c.d0==null)c.d0=4;if(c.d1==null)c.d1=Math.max(c.d0+1,L-3);c.src=loc.first?'local':base.verified?'terrain':'estimation';return c}
+function berthPos(o,n){const c=cfg(o);if(!(n>=c.first&&n<=c.last))return null;const f=c.last>c.first?(n-c.first)/(c.last-c.first):0,d=c.d0+f*(c.d1-c.d0);
+ const side=c.sides==='2'?((n%2===1)===(c.odd==='g')?1:-1):(c.sides==='g'?1:-1);return {p:along(o,d,side),d,side,c}}
+function berthName(o,n){return 'Place '+o.short+(/^[A-Z]$/.test(o.short)?'':'-')+n}
+function makeBerth(o,n){const b=berthPos(o,n);if(!b)return null;return {id:'place-'+slug(o.short)+'-'+n,name:berthName(o,n),cat:'place',pon:o,num:n,p:b.p,d:b.d,side:b.side,c:b.c}}
+function parseBerth(q){const n=norm(q).replace(/\b(ponton|place|anneau|numero|num|no)\b/g,' ').replace(/\s+/g,' ').trim();
+ const m=n.match(/^(ic (?:iv|i{1,3}))\s*(\d{1,3})$/)||n.match(/^([a-z])\s*(\d{1,3})$/)||n.match(/^(\d) (\d{1,3})$/);
+ if(!m||!PBY[m[1]])return null;const o=PBY[m[1]],num=+m[2];return makeBerth(o,num)||{out:true,pon:o,num,c:cfg(o)}}
 
 function lev(a,b){if(Math.abs(a.length-b.length)>2)return 9;const d=Array.from({length:a.length+1},(_,i)=>[i]);for(let j=1;j<=b.length;j++)d[0][j]=j;for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]==b[j-1]?0:1));return d[a.length][b.length]}
 function score(o,q,qt){
@@ -163,12 +197,17 @@ function sub(o){return o.cat==='ponton'?(o.basin||'Ponton'):(CAT[o.cat]+(o.road?
 function renderList(){
  const q=qEl.value.trim();document.getElementById('clr').style.display=q?'block':'none';
  const res=search(q);detEl.style.display='none';document.getElementById('panel').classList.remove('detail');
+ const bt=q?parseBerth(q):null;let pre='';
+ if(bt&&!bt.out)pre='<button class="row" role="option" data-berth="'+esc(bt.id)+'"><span class="ico k-ponton">'+esc(bt.pon.short)+'</span><span><b>'+esc(bt.name)+'</b><small>Ponton '+esc(bt.pon.short)+' · '+(bt.side>0?'à gauche':'à droite')+' en partant du quai · ≈ '+Math.round(bt.d)+' m'+(bt.c.src==='estimation'?' (estimation)':'')+'</small></span></button>';
+ else if(bt&&bt.out)pre='<div class="row" style="cursor:default"><span>Le ponton '+esc(bt.pon.short)+' va de la place '+bt.c.first+' à '+bt.c.last+(bt.c.src==='estimation'?' (estimation en attente du relevé terrain)':'')+'.</span></div>';
+ if(pre&&!res.length){listEl.innerHTML=pre;return}
  if(!res.length){listEl.innerHTML='<div class="row" style="cursor:default"><span>Aucun résultat pour «&nbsp;'+esc(q)+'&nbsp;». Essayez un nom partiel (ex. «&nbsp;naia&nbsp;», «&nbsp;ulysse&nbsp;») ou une lettre de ponton.</span></div>';return}
- listEl.innerHTML=res.slice(0,80).map(o=>'<button class="row" role="option" data-id="'+esc(o.id)+'"><span class="ico k-'+o.cat+'">'+esc(o.cat==='ponton'?o.short:ICO[o.cat])+'</span><span><b>'+esc(o.name)+'</b><small>'+esc(sub(o))+'</small></span></button>').join('')+(res.length>80?'<div class="note" style="padding:8px 14px">'+(res.length-80)+' autres résultats : affinez la recherche.</div>':'');
+ listEl.innerHTML=pre+res.slice(0,80).map(o=>'<button class="row" role="option" data-id="'+esc(o.id)+'"><span class="ico k-'+o.cat+'">'+esc(o.cat==='ponton'?o.short:ICO[o.cat])+'</span><span><b>'+esc(o.name)+'</b><small>'+esc(sub(o))+'</small></span></button>').join('')+(res.length>80?'<div class="note" style="padding:8px 14px">'+(res.length-80)+' autres résultats : affinez la recherche.</div>':'');
 }
-listEl.addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(b)select(BYID[b.dataset.id],true)});
+listEl.addEventListener('click',e=>{const bb=e.target.closest('[data-berth]');if(bb){const x=byHash(bb.dataset.berth);if(x)select(x,true);return}const b=e.target.closest('[data-id]');if(b)select(BYID[b.dataset.id],true)});
+function byHash(h){if(BYID[h])return BYID[h];const m=h.match(/^place-(.+)-(\d+)$/);if(!m)return null;const o=PONS.find(p=>slug(p.short)===m[1]);return o?makeBerth(o,+m[2]):null}
 qEl.addEventListener('input',renderList);
-qEl.addEventListener('keydown',e=>{if(e.key==='Enter'){const r=search(qEl.value.trim());if(r[0])select(r[0],true)}});
+qEl.addEventListener('keydown',e=>{if(e.key==='Enter'){const bt=parseBerth(qEl.value.trim());if(bt&&!bt.out){select(bt,true);return}const r=search(qEl.value.trim());if(r[0])select(r[0],true)}});
 document.getElementById('clr').onclick=()=>{qEl.value='';clearSel();renderList();qEl.focus()};
 document.querySelectorAll('.chip').forEach(c=>c.onclick=()=>{filter=c.dataset.f;document.querySelectorAll('.chip').forEach(x=>x.setAttribute('aria-pressed',x===c));clearSel();renderList()});
 
@@ -209,7 +248,7 @@ ALL.filter(o=>o.cat!=='ponton').forEach(o=>{
  if(o.cat==='marina'||o.cat==='quai'||o.cat==='hotel')m.bindTooltip(esc(o.name),{permanent:true,direction:'right',offset:[5,0],className:'lbl'});
  dotLayer[o.id]=m;
 });
-function zoomCls(){const z=map.getZoom(),el=document.getElementById('map');el.classList.toggle('z-lo',z<16.5);el.classList.toggle('z-xlo',z<15.25)}
+function zoomCls(){const z=map.getZoom(),el=document.getElementById('map');el.classList.toggle('z-lo',z<16.5);el.classList.toggle('z-mid',z<17.75);el.classList.toggle('z-xlo',z<15.25)}
 map.on('zoomend',zoomCls);zoomCls();
 
 /* ---------- graphe routier ---------- */
@@ -251,12 +290,16 @@ function route(sp,tp,car){
 let cur=null,pin=null,hl=[],routeLine=null,mode='foot',startMode='entree',me=null,meAcc=null,mePos=null,watch=null,pickStart=false,customStart=null;
 const START={entree:{n:'Entrée de Port Camargue (Rond-Point 2000)',p:[2296,4133]},capitainerie:{n:'Capitainerie',p:BYID['capitainerie']?BYID['capitainerie'].p:[2040,2612]},plagesud:{n:'Parking Plage Sud',p:[1440,2440]}};
 const pinIcon=L.divIcon({className:'',html:'<div class="pin"><svg width="34" height="34" viewBox="0 0 34 34"><path d="M17 33s11-11.2 11-19.5A11 11 0 0 0 6 13.5C6 21.8 17 33 17 33z" fill="#ff6b1a" stroke="#fff" stroke-width="2"/><circle cx="17" cy="13.5" r="4.2" fill="#fff"/></svg></div>',iconSize:[0,0]});
+function showBerths(o,sel){const c=cfg(o);if(c.last-c.first>220)return;for(let n=c.first;n<=c.last;n++){const b=berthPos(o,n);if(!b)continue;const mk=L.circleMarker(LL(b.p),{renderer:R,radius:n===sel?7:3.2,color:'#fff',weight:1,fillColor:n===sel?'#ff6b1a':'#0d2b45',fillOpacity:n===sel?1:.75}).on('click',()=>select(makeBerth(o,n),false)).addTo(map);
+ if(n===sel||n===c.first||n===c.last||n%5===0)mk.bindTooltip(String(n),{permanent:true,direction:b.side>0?'left':'right',offset:[b.side>0?-4:4,0],className:'bn'+(n===sel?' bsel':'')});hl.push(mk)}}
 function clearSel(){cur=null;if(pin){map.removeLayer(pin);pin=null}hl.forEach(l=>map.removeLayer(l));hl=[];clearRoute();document.querySelectorAll('.leaflet-tooltip.pt.sel').forEach(e=>e.classList.remove('sel'));if(location.hash)history.replaceState(null,'',location.pathname+location.search)}
 function clearRoute(){if(routeLine){routeLine.forEach(l=>map.removeLayer(l));routeLine=null}}
 function select(o,fly){
  clearSel();cur=o;
  pin=L.marker(LL(o.cat==='ponton'?o.tip:o.p),{icon:pinIcon,interactive:false,zIndexOffset:1000}).addTo(map);
  let b=L.latLngBounds([LL(o.p)]);
+ if(o.cat==='place'){const P=o.pon;P.lines.forEach(l=>{const pl=L.polyline(l.map(LL),{renderer:R,color:'#ff6b1a',weight:5,lineCap:'round',interactive:false}).addTo(map);hl.push(pl);b.extend(pl.getBounds())});showBerths(P,o.num);const t=ponLayer[P.id].t.getElement();t&&t.classList.add('sel')}
+ if(o.cat==='ponton')showBerths(o,-1);
  if(o.cat==='ponton'){o.lines.forEach(l=>{const pl=L.polyline(l.map(LL),{renderer:R,color:'#ff6b1a',weight:6,lineCap:'round',interactive:false}).addTo(map);hl.push(pl);b.extend(pl.getBounds())});const t=ponLayer[o.id].t.getElement();t&&t.classList.add('sel')}
  if(o.g)o.g.forEach(g=>{const pl=L.polygon(g.map(LL),{renderer:R,color:'#ff6b1a',weight:3,fillColor:'#ffb48a',fillOpacity:.9,interactive:false}).addTo(map);hl.push(pl);b.extend(pl.getBounds())});
  if(fly!==false)setTimeout(()=>map.flyToBounds(b.pad(.5),Object.assign({maxZoom:18,duration:.6},padOpt())),30);
@@ -265,25 +308,30 @@ function select(o,fly){
 }
 function renderDet(){
  const o=cur;if(!o)return;const ll=LL(o.cat==='ponton'?(o.root||o.p):o.p),lat=ll[0].toFixed(5),lon=ll[1].toFixed(5);
- const facts=[];
- facts.push(['Type',o.cat==='ponton'?'Ponton '+(o.approx?'(lettre d’après le plan)':''):CAT[o.cat]]);
- if(o.cat==='ponton'){if(o.basin)facts.push(['Bassin',o.basin]);if(o.road)facts.push(['Accès',o.road]);if(o.len)facts.push(['Longueur','≈ '+o.len+' m'])}
+ const nav=LL(o.cat==='place'?o.pon.root:o.cat==='ponton'?(o.root||o.p):o.p),nlat=nav[0].toFixed(5),nlon=nav[1].toFixed(5);
+ const facts=[];const SRC={estimation:'Estimation (en attente du relevé terrain)',local:'Votre relevé (sur cet appareil)',terrain:'Relevé terrain'};
+ facts.push(['Type',o.cat==='place'?'Place à quai':o.cat==='ponton'?'Ponton '+(o.approx?'(lettre d’après le plan)':''):CAT[o.cat]]);
+ if(o.cat==='place'){facts.push(['Ponton','<a href="#'+o.pon.id+'" data-go="'+o.pon.id+'">Ponton '+esc(o.pon.short)+'</a>']);facts.push(['Côté',(o.side>0?'À gauche':'À droite')+' en partant du quai']);facts.push(['Distance','≈ '+Math.round(o.d)+' m depuis le quai']);if(o.pon.road)facts.push(['Accès',o.pon.road]);facts.push(['Précision',SRC[o.c.src]])}
+ if(o.cat==='ponton'){const c=cfg(o);if(o.basin)facts.push(['Bassin',o.basin]);if(o.road)facts.push(['Accès',o.road]);if(o.len)facts.push(['Longueur','≈ '+o.len+' m']);facts.push(['Places',c.first+' à '+c.last+' · impairs '+(c.odd==='g'?'à gauche':'à droite')+(c.sides==='2'?'':' (un seul côté)')]);facts.push(['Précision',SRC[c.src]])}
  else{if(o.road)facts.push(['Accès',o.road]);if(o.pons&&o.pons.length)facts.push(['Pontons proches',o.pons.map(p=>'<a href="#ponton-'+slug(p)+'" data-go="ponton-'+slug(p)+'">'+esc(p)+'</a>').join(', ')]);if(o.note)facts.push(['Précision',o.note])}
  facts.push(['GPS',lat+', '+lon]);
- const g='https://www.google.com/maps/dir/?api=1&destination='+lat+','+lon+'&travelmode='+(mode==='foot'?'walking':'driving');
- const w='https://waze.com/ul?ll='+lat+','+lon+'&navigate=yes';
- const a='https://maps.apple.com/?daddr='+lat+','+lon+'&dirflg='+(mode==='foot'?'w':'d');
+ const g='https://www.google.com/maps/dir/?api=1&destination='+nlat+','+nlon+'&travelmode='+(mode==='foot'?'walking':'driving');
+ const w='https://waze.com/ul?ll='+nlat+','+nlon+'&navigate=yes';
+ const a='https://maps.apple.com/?daddr='+nlat+','+nlon+'&dirflg='+(mode==='foot'?'w':'d');
  detEl.innerHTML='<button class="back" id="bk">← Retour à la liste</button><div><span class="tag">'+esc(o.cat==='ponton'?'Ponton':CAT[o.cat])+'</span></div><h2>'+esc(o.name)+'</h2>'+
- '<dl class="facts">'+facts.map(f=>'<div><dt>'+esc(f[0])+'</dt><dd>'+(f[0]==='Pontons proches'?f[1]:esc(f[1]))+'</dd></div>').join('')+'</dl>'+
+ '<dl class="facts">'+facts.map(f=>'<div><dt>'+esc(f[0])+'</dt><dd>'+(f[0]==='Pontons proches'||(f[0]==='Ponton'&&o.cat==='place')?f[1]:esc(f[1]))+'</dd></div>').join('')+'</dl>'+
+ (o.cat==='ponton'?'<form class="goto" id="gt"><label for="gtn">Aller à la place n°</label><input id="gtn" type="number" inputmode="numeric" min="0" max="999"><button class="btn" type="submit">Voir</button></form>':'')+
  '<div class="btns"><button class="btn pri" id="go">Itinéraire sur le plan</button>'+
  '<a class="btn" href="'+g+'" target="_blank" rel="noopener">Google Maps</a><a class="btn" href="'+w+'" target="_blank" rel="noopener">Waze</a>'+
  '<a class="btn" href="'+a+'" target="_blank" rel="noopener">Plans (Apple)</a><button class="btn" id="cp">Copier GPS</button></div>'+
- '<div class="route" id="rt"></div>';
+ '<div class="route" id="rt"></div>'+(o.cat==='ponton'||o.cat==='place'?surveyHTML(o.cat==='place'?o.pon:o):'');
  detEl.style.display='block';listEl.innerHTML='';document.getElementById('panel').classList.add('detail');
  document.getElementById('bk').onclick=()=>{clearSel();renderList()};
  document.getElementById('go').onclick=()=>{document.getElementById('rt').style.display='block';renderRoute()};
  document.getElementById('cp').onclick=async()=>{const txt=o.name+' – Port Camargue : '+lat+', '+lon+' – https://www.google.com/maps?q='+lat+','+lon;try{await navigator.clipboard.writeText(txt);toast('Coordonnées copiées : '+lat+', '+lon)}catch(e){toast('Copie impossible ici. GPS : '+lat+', '+lon,8000)}};
  detEl.querySelectorAll('[data-go]').forEach(x=>x.onclick=e=>{e.preventDefault();select(BYID[x.dataset.go],true)});
+ const gt=document.getElementById('gt');if(gt)gt.onsubmit=e=>{e.preventDefault();const n=+document.getElementById('gtn').value;const b=makeBerth(o,n);if(b)select(b,true);else{const c=cfg(o);toast('Le ponton '+o.short+' va de la place '+c.first+' à '+c.last+'.')}};
+ bindSurvey(o.cat==='place'?o.pon:o);
  if(routeLine)renderRoute();
 }
 function startPoint(){
@@ -293,7 +341,7 @@ function startPoint(){
 }
 function renderRoute(){
  const box=document.getElementById('rt');if(!box||!cur)return;
- const target=cur.cat==='ponton'?(cur.root||cur.p):cur.p;
+ const target=cur.cat==='place'?cur.pon.root:cur.cat==='ponton'?(cur.root||cur.p):cur.p;
  const opts='<select id="st" aria-label="Point de départ"><option value="entree">Départ : entrée du port (Rond-Point 2000)</option><option value="gps">Départ : ma position GPS</option><option value="capitainerie">Départ : Capitainerie</option><option value="plagesud">Départ : parking Plage Sud</option><option value="carte">Départ : toucher la carte…</option></select>';
  let html=opts+'<div class="seg"><button data-m="foot" aria-pressed="'+(mode==='foot')+'">À pied</button><button data-m="car" aria-pressed="'+(mode==='car')+'">En voiture</button></div>';
  const s=startPoint();clearRoute();
@@ -303,14 +351,16 @@ function renderRoute(){
   if(!r&&car){car=false;fb=true;r=route(s.p,target,false)}
   if(!r){html+='<div class="note">Pas d’itinéraire trouvé sur le plan. Utilisez Google Maps ou Waze.</div>'}
   else{
+   let extra=null;if(cur.cat==='place'){const {m,cum}=mainLine(cur.pon),xs=[cur.pon.root];for(let i=1;i<cum.length&&cum[i]<cur.d;i++)xs.push(fromM(m[i]));xs.push(along(cur.pon,cur.d,0));xs.push(cur.p);extra=xs;r.len+=cur.d+4.5;r.walk+=cur.d+4.5}
    const time=r.walk/1.25+r.drive/6.5;const all=[LL(s.p)];routeLine=[];
    r.segs.forEach((sg,i)=>{const ll=sg.path.map(k=>LL(pts[k]));if(i===0)ll.unshift(LL(s.p));if(i===r.segs.length-1)ll.push(LL(target));all.push(...ll);
     routeLine.push(L.polyline(ll,{color:'#fff',weight:9,opacity:.9,interactive:false,lineJoin:'round'}).addTo(map));
     routeLine.push(L.polyline(ll,{color:sg.walk?'#ff6b1a':'#0d2b45',weight:5,dashArray:sg.walk&&car?'2 8':null,lineCap:'round',lineJoin:'round',interactive:false}).addTo(map))});
+   if(extra){const ll=extra.map(LL);all.push(...ll);routeLine.push(L.polyline(ll,{color:'#fff',weight:9,opacity:.9,interactive:false}).addTo(map));routeLine.push(L.polyline(ll,{color:'#ff6b1a',weight:5,dashArray:'2 8',lineCap:'round',interactive:false}).addTo(map))}
    const steps=[];r.segs.forEach(sg=>{for(let i=0;i<sg.path.length-1;i++){const n=(car&&sg.walk?'à pied : ':'')+edgeName(sg.path[i],sg.path[i+1]);const d=M(pts[sg.path[i]],pts[sg.path[i+1]]);const l=steps[steps.length-1];if(l&&l[0]===n)l[1]+=d;else steps.push([n,d])}if(car&&!sg.walk)steps.push(['Stationnez au plus près',-1])});
    const st=steps.filter(x=>x[1]>15||x[1]===-1);
    html+='<div class="big">'+fmtD(r.len)+' · '+fmtT(time)+'</div><div class="note" style="margin-top:2px">Depuis : '+esc(s.n)+(car?' · '+fmtD(r.drive)+' en voiture + '+fmtD(r.walk)+' à pied':'')+(fb?' · tracé piéton (pas d’accès voiture fiable ici)':'')+'</div>'+
-   '<ol class="steps">'+st.map(x=>'<li>'+(x[1]===-1?'<b>'+esc(x[0])+'</b>':esc(x[0].charAt(0).toUpperCase()+x[0].slice(1))+' — '+fmtD(x[1]))+'</li>').join('')+'<li><b>Arrivée : '+esc(cur.name)+'</b></li></ol>';
+   '<ol class="steps">'+st.map(x=>'<li>'+(x[1]===-1?'<b>'+esc(x[0])+'</b>':esc(x[0].charAt(0).toUpperCase()+x[0].slice(1))+' — '+fmtD(x[1]))+'</li>').join('')+(extra?'<li>Longez le ponton '+esc(cur.pon.short)+' sur ≈ '+fmtD(cur.d)+', place '+(cur.side>0?'à gauche':'à droite')+'</li>':'')+'<li><b>Arrivée : '+esc(cur.name)+'</b></li></ol>';
    if(fly!==false)map.fitBounds(L.latLngBounds(all).pad(.15),Object.assign({maxZoom:18},padOpt()));
   }
  }
@@ -322,6 +372,31 @@ function renderRoute(){
 }
 var fly=true;
 map.on('click',e=>{if(pickStart){pickStart=false;customStart=[Math.round((e.latlng.lat-43.5)*1e5),Math.round((e.latlng.lng-4.1)*1e5)];renderRoute()}});
+
+/* ---------- relevé terrain des places ---------- */
+function surveyHTML(o){const c=cfg(o),l=LOCAL[o.short]||{};const v=(k,d)=>esc(l[k]!=null?l[k]:d);
+ return '<details class="releve"'+(l.first?' open':'')+'><summary>Relevé terrain du ponton '+esc(o.short)+'</summary>'+
+ '<p class="note">Sur place, notez la 1re place côté quai et la dernière au bout, en regardant vers le bout du ponton. Le plan se met à jour tout de suite sur cet appareil. Envoyez ensuite l’export pour le publier pour tous.</p>'+
+ '<div class="sv"><label>1re place (côté quai)<input id="sv-first" type="number" inputmode="numeric" value="'+v('first',c.first)+'"></label><label>Dernière place (au bout)<input id="sv-last" type="number" inputmode="numeric" value="'+v('last',c.last)+'"></label>'+
+ '<label>Places<select id="sv-sides"><option value="2">des deux côtés</option><option value="g">à gauche seulement</option><option value="d">à droite seulement</option></select></label>'+
+ '<label>Numéros impairs<select id="sv-odd"><option value="g">à gauche</option><option value="d">à droite</option></select></label></div>'+
+ '<div class="btns"><button class="btn" id="sv-g0" type="button">GPS : je suis à la 1re place</button><button class="btn" id="sv-g1" type="button">GPS : je suis à la dernière</button></div>'+
+ '<div class="note" id="sv-gps">'+(l.d0!=null?'Calage GPS : 1re place à '+Math.round(l.d0)+' m du quai':'')+(l.d1!=null?' · dernière à '+Math.round(l.d1)+' m':'')+'</div>'+
+ '<label class="svn">Remarque<input id="sv-note" type="text" value="'+v('note','')+'" placeholder="ex. places 40 à 44 réservées aux catamarans"></label>'+
+ '<div class="btns"><button class="btn pri" id="sv-save" type="button">Enregistrer ce relevé</button><button class="btn" id="sv-del" type="button">Effacer</button><button class="btn" id="sv-exp" type="button">Exporter tous les relevés ('+Object.keys(LOCAL).length+')</button></div><textarea id="sv-out" readonly hidden></textarea></details>'}
+function bindSurvey(o){const el=id=>document.getElementById(id);if(!el('sv-save'))return;const l=LOCAL[o.short]||{},c=cfg(o);el('sv-sides').value=l.sides||c.sides;el('sv-odd').value=l.odd||c.odd;
+ let d0=l.d0,d1=l.d1;
+ const gps=(which)=>{if(!navigator.geolocation){toast('GPS indisponible sur cet appareil.');return}toast('Recherche de la position…',3000);
+  navigator.geolocation.getCurrentPosition(pos=>{const p=[(pos.coords.latitude-43.5)*1e5,(pos.coords.longitude-4.1)*1e5];const d=project(o,p);if(which)d1=d;else d0=d;
+   el('sv-gps').textContent=(d0!=null?'Calage GPS : 1re place à '+Math.round(d0)+' m du quai':'')+(d1!=null?' · dernière à '+Math.round(d1)+' m':'')+' (précision ± '+Math.round(pos.coords.accuracy)+' m)';},
+   e=>toast(e.code===1?'Localisation refusée : autorisez-la dans le navigateur.':'Position introuvable, réessayez à découvert.',6000),{enableHighAccuracy:true,timeout:20000,maximumAge:0})};
+ el('sv-g0').onclick=()=>gps(0);el('sv-g1').onclick=()=>gps(1);
+ el('sv-save').onclick=()=>{const f=+el('sv-first').value,la=+el('sv-last').value;if(!(f>=0&&la>f)){toast('Indiquez une 1re et une dernière place valides (la dernière doit être plus grande).');return}
+  const rec={first:f,last:la,sides:el('sv-sides').value,odd:el('sv-odd').value,date:new Date().toISOString().slice(0,10)};if(d0!=null)rec.d0=Math.round(d0*10)/10;if(d1!=null)rec.d1=Math.round(d1*10)/10;const nt=el('sv-note').value.trim();if(nt)rec.note=nt;
+  LOCAL[o.short]=rec;saveLocal();toast('Relevé du ponton '+o.short+' enregistré sur cet appareil.');const keep=cur&&cur.cat==='place'?cur.num:null;select(keep&&makeBerth(o,keep)||o,false)};
+ el('sv-del').onclick=()=>{delete LOCAL[o.short];saveLocal();toast('Relevé du ponton '+o.short+' effacé.');select(o,false)};
+ el('sv-exp').onclick=async()=>{const txt=JSON.stringify(LOCAL,null,1);const ta=el('sv-out');ta.hidden=false;ta.value=txt;ta.select();try{await navigator.clipboard.writeText(txt);toast('Relevés copiés : collez-les dans un message ou un e-mail.')}catch(e){toast('Sélectionnez le texte affiché et copiez-le.',6000)}};
+}
 
 /* ---------- GPS ---------- */
 function startGPS(){
@@ -356,7 +431,7 @@ document.getElementById('sat').onclick=()=>{const b=document.getElementById('sat
 };
 
 /* ---------- démarrage ---------- */
-function fromHash(){const h=decodeURIComponent(location.hash.slice(1));if(h&&BYID[h]&&(!cur||cur.id!==h))select(BYID[h],true)}
+function fromHash(){const h=decodeURIComponent(location.hash.slice(1));if(!h||(cur&&cur.id===h))return;const o=byHash(h);if(o)select(o,true)}
 window.addEventListener('hashchange',fromHash);
 renderList();fromHash();
 }
