@@ -1,0 +1,7 @@
+t=open('template.html',encoding='utf-8').read()
+css=open('node_modules/leaflet/dist/leaflet.css',encoding='utf-8').read()
+js=open('node_modules/leaflet/dist/leaflet.js',encoding='utf-8').read()
+data=open('data/data.json',encoding='utf-8').read().replace('</','<\\/')
+t=t.replace('/*__LEAFLET_CSS__*/',css).replace('/*__LEAFLET_JS__*/',js.replace('</script','<\\/script')).replace('/*__DATA__*/null',data)
+open('../index.html','w',encoding='utf-8').write(t)
+print(len(t))

@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Marinas Port Camargue</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/*__LEAFLET_CSS__*/</style>
+<style>
+/* VOICE: practical harbour-master, calm and precise.
+   IDEA: a nautical port chart you can ask "where is it?".
+   PICTURE: the vector chart itself, full bleed, with pontoon letters like harbour signage.
+   COLOUR and TYPE: sea #bcd9e3 / sand #f1e6cc, ink navy #0d2b45, buoy orange #ff6b1a; Barlow Condensed signage + Barlow.
+   LAYOUT: chart fills the screen, search + result card float on the left (bottom sheet on phones). */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1a24);--ink:light-dark(#0d2b45,#e8eef3);--muted:light-dark(#4f6475,#9fb1bf);--line:light-dark(#d9e2e8,#24384a);--panel:light-dark(#ffffff,#132332);--chip:light-dark(#eef4f7,#1b3043);--acc:#ff6b1a;--sea:#bcd9e3;--navy:#0d2b45}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow:hidden}
+#map{position:absolute;inset:0;background:var(--sea)}
+.leaflet-container{font:inherit;background:var(--sea)}
+h1,h2,.cond{font-family:"Barlow Condensed",Barlow,sans-serif;letter-spacing:.01em}
+#side{position:absolute;z-index:1000;top:12px;left:12px;width:min(400px,calc(100% - 24px));max-height:calc(100% - 24px);display:flex;flex-direction:column;gap:10px;pointer-events:none}
+#side>*{pointer-events:auto}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 6px 24px rgba(13,43,69,.18)}
+.head{padding:14px 14px 12px}
+.brand{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0 0 10px}
+.brand h1{font-size:26px;line-height:1.05;margin:0;font-weight:700}
+.brand span{font-size:13px;color:var(--muted)}
+.sbox{position:relative}
+#q{width:100%;font:inherit;font-size:17px;padding:12px 44px 12px 14px;border:2px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:48px}
+#q:focus{outline:none;border-color:var(--acc)}
+#clr{position:absolute;right:4px;top:4px;width:40px;height:40px;border:0;background:none;color:var(--muted);font-size:22px;cursor:pointer;border-radius:8px;display:none}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.chip{font:600 14px Barlow,system-ui,sans-serif;padding:7px 12px;border-radius:999px;border:1px solid var(--line);background:var(--chip);color:var(--ink);cursor:pointer;min-height:36px}
+.chip[aria-pressed=true]{background:var(--navy);color:#fff;border-color:var(--navy)}
+#list{overflow:auto;max-height:min(46vh,420px);border-top:1px solid var(--line)}
+#list:empty{display:none}
+.row{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:10px 14px;border:0;border-bottom:1px solid var(--line);background:none;color:inherit;font:inherit;cursor:pointer;min-height:48px}
+.row:hover,.row:focus-visible{background:var(--chip);outline:none}
+.row b{font-weight:600}.row small{display:block;color:var(--muted);font-size:13px}
+.ico{flex:none;width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font:700 14px "Barlow Condensed";color:#fff}
+.k-marina{background:#1f6f8b}.k-ponton{background:var(--navy)}.k-service{background:#2e8b57}.k-quai{background:#7a6a4f}.k-hotel{background:#8a4f9e}.k-commerce{background:#c0392b}
+#det{padding:16px;overflow:auto;display:none}
+#det h2{font-size:30px;line-height:1.05;margin:4px 0 6px;font-weight:700}
+.tag{display:inline-block;font:600 12px Barlow,system-ui,sans-serif;padding:3px 8px;border-radius:6px;background:var(--chip);color:var(--muted);margin-right:6px}
+.facts{margin:10px 0;display:grid;gap:4px;font-size:15px}
+.facts div{display:flex;gap:8px}.facts dt{color:var(--muted);flex:none;width:92px}.facts dd{margin:0}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.btn{display:flex;align-items:center;justify-content:center;gap:6px;font:600 15px Barlow,system-ui,sans-serif;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--chip);color:var(--ink);text-decoration:none;cursor:pointer;min-height:44px;text-align:center}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff;grid-column:1/-1;font-size:17px}
+.btn:focus-visible,.chip:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.route{margin-top:12px;padding:12px;border-radius:12px;background:var(--chip);display:none}
+.route .big{font:700 28px/1 "Barlow Condensed",system-ui,sans-serif}
+.seg{display:flex;gap:6px;margin:8px 0}
+.seg button{flex:1;font:600 14px Barlow,system-ui,sans-serif;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;min-height:40px}
+.seg button[aria-pressed=true]{background:var(--navy);color:#fff;border-color:var(--navy)}
+select{font:inherit;font-size:16px;width:100%;padding:9px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);min-height:44px}
+ol.steps{margin:8px 0 0;padding-left:20px;font-size:14px}
+ol.steps li{margin:2px 0}
+.note{font-size:13px;color:var(--muted);margin-top:8px}
+.back{border:0;background:none;color:var(--muted);font:600 14px Barlow,system-ui,sans-serif;cursor:pointer;padding:0;min-height:32px}
+#tools{position:absolute;z-index:1000;right:12px;top:12px;display:flex;flex-direction:column;gap:8px}
+.tb{width:48px;height:48px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);display:grid;place-items:center;cursor:pointer;box-shadow:0 4px 14px rgba(13,43,69,.18)}
+.tb[aria-pressed=true]{background:var(--acc);color:#fff;border-color:var(--acc)}
+#toast{position:absolute;z-index:1100;left:50%;bottom:24px;transform:translateX(-50%);max-width:min(560px,92%);background:var(--navy);color:#fff;padding:12px 16px;border-radius:12px;font-size:15px;display:none;box-shadow:0 8px 30px rgba(0,0,0,.3)}
+.leaflet-tooltip.lbl{background:none;border:0;box-shadow:none;padding:0;font:600 12px/1.1 "Barlow Condensed",system-ui,sans-serif;color:#0d2b45;text-shadow:0 0 3px #f1e6cc,0 0 3px #f1e6cc,0 0 2px #f1e6cc;white-space:nowrap}
+.leaflet-tooltip.lbl::before{display:none}
+.leaflet-tooltip.pt{background:#0d2b45;color:#fff;border:2px solid #fff;border-radius:6px;padding:0 5px;font:700 13px/18px "Barlow Condensed",system-ui,sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+.leaflet-tooltip.pt::before{display:none}
+.leaflet-tooltip.pt.sel{background:var(--acc)}
+#map.z-lo .lbl{display:none}#map.z-lo .pt{transform:scale(.8)}#map.z-xlo .pt{display:none}
+.pin{width:34px;height:34px;margin:-34px 0 0 -17px}
+.pin svg{filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))}
+.me{width:18px;height:18px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 2px rgba(26,115,232,.35)}
+@media (prefers-reduced-motion:no-preference){.pin svg{animation:drop .45s cubic-bezier(.3,1.6,.5,1)}@keyframes drop{from{transform:translateY(-14px);opacity:0}}}
+@media (max-width:640px){
+ #side{top:auto;bottom:0;left:0;width:100%;max-height:72%;gap:0}
+ #side .card{border-radius:16px 16px 0 0}
+ .head{padding:10px 12px}.brand h1{font-size:22px}.brand span{display:none}
+ #list{max-height:30vh}
+ #side{max-height:62%}
+ .detail .chips,.detail .brand{display:none}
+ .detail #det{max-height:42vh}
+ #det h2{font-size:26px}
+ #tools{top:10px;right:10px}
+}
+</style>
+</head>
+<body>
+<div id="map" aria-label="Plan interactif de Port Camargue"></div>
+<div id="side">
+ <div class="card" id="panel">
+  <div class="head">
+   <div class="brand"><h1>Marinas de Port Camargue</h1><span>Plan · recherche · itinéraire</span></div>
+   <div class="sbox"><input id="q" type="search" autocomplete="off" placeholder="Marina, ponton (ex. Les Naïades, K, IC II)…" aria-label="Rechercher une marina ou un ponton"><button id="clr" aria-label="Effacer">×</button></div>
+   <div class="chips" role="group" aria-label="Filtrer">
+    <button class="chip" data-f="all" aria-pressed="true">Tout</button>
+    <button class="chip" data-f="marina" aria-pressed="false">Marinas</button>
+    <button class="chip" data-f="ponton" aria-pressed="false">Pontons</button>
+    <button class="chip" data-f="service" aria-pressed="false">Services</button>
+    <button class="chip" data-f="quai" aria-pressed="false">Quais &amp; plages</button>
+   </div>
+  </div>
+  <div id="list" role="listbox" aria-label="Résultats"></div>
+  <div id="det"></div>
+ </div>
+</div>
+<div id="tools">
+ <button class="tb" id="gps" aria-pressed="false" title="Ma position GPS" aria-label="Ma position GPS"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="8"/></svg></button>
+ <button class="tb" id="home" title="Voir tout le port" aria-label="Voir tout le port"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+ <button class="tb" id="sat" aria-pressed="false" title="Fond satellite" aria-label="Fond satellite"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/></svg></button>
+</div>
+<div id="toast" role="status"></div>
+<script>/*__LEAFLET_JS__*/</script>
+<script>
+{
+const D=/*__DATA__*/null;
+const LL=p=>[43.5+p[0]/1e5,4.1+p[1]/1e5];
+const M=(a,b)=>Math.hypot((a[0]-b[0])*1.1119,(a[1]-b[1])*0.8065); // metres between offset points
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/['’\-–]/g,' ').replace(/[^a-z0-9 ]/g,'').replace(/\s+/g,' ').trim();
+const STOP=new Set(['marina','marinas','marine','marines','residence','residences','les','le','la','l','d','de','du','des','port','camargue','la']);
+const ROM={'1':'i','2':'ii','3':'iii','4':'iv','5':'v'};
+const toks=s=>norm(s).split(' ').filter(t=>t&&!STOP.has(t)).map(t=>ROM[t]||t);
+const slug=s=>norm(s).replace(/ /g,'-');
+const CAT={marina:'Marina / résidence',ponton:'Ponton',service:'Service',quai:'Quai, darse, plage',hotel:'Hôtel',commerce:'Commerces'};
+const ICO={marina:'M',ponton:'',service:'S',quai:'Q',hotel:'H',commerce:'C'};
+const fmtD=m=>m<1000?Math.round(m/10)*10+' m':(m/1000).toFixed(1).replace('.',',')+' km';
+const fmtT=s=>{const m=Math.max(1,Math.round(s/60));return m<60?m+' min':Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')};
+const toast=(t,ms=5200)=>{const e=document.getElementById('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',ms)};
+
+/* ---------- catalogue ---------- */
+const ALL=[];
+D.items.forEach(it=>ALL.push({id:slug(it.n),name:it.n,cat:it.c,p:it.p,g:it.g,alias:it.a,src:it.s,note:it.note,road:it.r,pons:it.pn}));
+D.pontoons.forEach(pt=>ALL.push({id:'ponton-'+slug(pt.n),name:'Ponton '+pt.n,short:pt.n,cat:'ponton',p:pt.m,lines:pt.l,basin:pt.b,len:pt.len,road:pt.r,root:pt.root,tip:pt.tip,approx:pt.approx,alias:['ponton '+pt.n,'quai '+pt.n]}));
+ALL.forEach(o=>{o.key=norm(o.name);o.tk=toks(o.name);o.akeys=(o.alias||[]).map(norm)});
+const BYID=Object.fromEntries(ALL.map(o=>[o.id,o]));
+
+function lev(a,b){if(Math.abs(a.length-b.length)>2)return 9;const d=Array.from({length:a.length+1},(_,i)=>[i]);for(let j=1;j<=b.length;j++)d[0][j]=j;for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]==b[j-1]?0:1));return d[a.length][b.length]}
+function score(o,q,qt){
+ if(o.cat==='ponton'){const m=q.replace(/^(ponton|pontons|quai)\s*/,'').trim();if(m===norm(o.short))return 120;if(!m)return q.startsWith('ponton')?30:0}
+ if(o.key===q||o.akeys.includes(q))return 110;
+ if(o.key.startsWith(q))return 90;
+ if(o.akeys.some(a=>a.startsWith(q)))return 85;
+ if(q.length>2&&(o.key.includes(q)||o.akeys.some(a=>a.includes(q))))return 70;
+ if(!qt.length)return 0;
+ const pool=[...o.tk,...o.akeys.flatMap(a=>a.split(' '))];let hit=0;
+ for(const t of qt){let best=0;for(const w of pool){if(w===t)best=Math.max(best,1);else if(w.startsWith(t)&&t.length>1)best=Math.max(best,.85);else if(t.length>3&&lev(w,t)<=(t.length>6?2:1))best=Math.max(best,.7)}hit+=best}
+ return hit/qt.length>=.7?50*hit/qt.length:0;
+}
+let filter='all';
+function search(q){
+ const n=norm(q),qt=toks(q);
+ let res=ALL.filter(o=>filter==='all'||o.cat===filter||(filter==='service'&&(o.cat==='hotel'||o.cat==='commerce')));
+ if(n){res=res.map(o=>[score(o,n,qt),o]).filter(x=>x[0]>0).sort((a,b)=>b[0]-a[0]||a[1].name.localeCompare(b[1].name,'fr')).map(x=>x[1])}
+ else res=res.slice().sort((a,b)=>(a.cat==='ponton'&&b.cat==='ponton')?(a.short.length-b.short.length||a.short.localeCompare(b.short)):a.name.localeCompare(b.name,'fr',{numeric:true}));
+ return res;
+}
+const listEl=document.getElementById('list'),detEl=document.getElementById('det'),qEl=document.getElementById('q');
+function sub(o){return o.cat==='ponton'?(o.basin||'Ponton'):(CAT[o.cat]+(o.road?' · '+o.road:''))}
+function renderList(){
+ const q=qEl.value.trim();document.getElementById('clr').style.display=q?'block':'none';
+ const res=search(q);detEl.style.display='none';document.getElementById('panel').classList.remove('detail');
+ if(!res.length){listEl.innerHTML='<div class="row" style="cursor:default"><span>Aucun résultat pour «&nbsp;'+esc(q)+'&nbsp;». Essayez un nom partiel (ex. «&nbsp;naia&nbsp;», «&nbsp;ulysse&nbsp;») ou une lettre de ponton.</span></div>';return}
+ listEl.innerHTML=res.slice(0,80).map(o=>'<button class="row" role="option" data-id="'+esc(o.id)+'"><span class="ico k-'+o.cat+'">'+esc(o.cat==='ponton'?o.short:ICO[o.cat])+'</span><span><b>'+esc(o.name)+'</b><small>'+esc(sub(o))+'</small></span></button>').join('')+(res.length>80?'<div class="note" style="padding:8px 14px">'+(res.length-80)+' autres résultats : affinez la recherche.</div>':'');
+}
+listEl.addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(b)select(BYID[b.dataset.id],true)});
+qEl.addEventListener('input',renderList);
+qEl.addEventListener('keydown',e=>{if(e.key==='Enter'){const r=search(qEl.value.trim());if(r[0])select(r[0],true)}});
+document.getElementById('clr').onclick=()=>{qEl.value='';clearSel();renderList();qEl.focus()};
+document.querySelectorAll('.chip').forEach(c=>c.onclick=()=>{filter=c.dataset.f;document.querySelectorAll('.chip').forEach(x=>x.setAttribute('aria-pressed',x===c));clearSel();renderList()});
+
+/* ---------- carte ---------- */
+const map=L.map('map',{zoomControl:false,minZoom:14,maxZoom:20,zoomSnap:.25,preferCanvas:true,attributionControl:true,maxBounds:[[43.500,4.105],[43.532,4.160]]});
+L.control.zoom({position:'bottomright'}).addTo(map);
+map.attributionControl.setPrefix('').addAttribution('Données © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · positions «&nbsp;approx.&nbsp;» d’après le plan du port');
+const R=L.canvas({padding:.5});
+const HOME=L.latLngBounds([43.5090,4.1225],[43.5245,4.1450]);
+const sideEl=document.getElementById('side');
+function padOpt(){return innerWidth<=640?{paddingTopLeft:[0,60],paddingBottomRight:[0,sideEl.offsetHeight]}:{paddingTopLeft:[sideEl.offsetWidth+24,0]}}
+map.fitBounds(HOME,padOpt());
+D.land.forEach(poly=>L.polygon(poly.map(r=>r.map(LL)),{renderer:R,stroke:true,color:'#d8c9a4',weight:1,fillColor:'#f1e6cc',fillOpacity:1,interactive:false}).addTo(map));
+D.water.forEach(w=>L.polygon(w.map(LL),{renderer:R,stroke:false,fillColor:'#bcd9e3',fillOpacity:1,interactive:false}).addTo(map));
+// buildings of marinas
+const polyLayer={};
+ALL.forEach(o=>{if(o.g&&o.g.length){polyLayer[o.id]=o.g.map(g=>L.polygon(g.map(LL),{renderer:R,color:'#b9a57a',weight:1,fillColor:o.cat==='marina'?'#e3d3ad':'#dcd6c4',fillOpacity:1}).on('click',()=>select(o,false)).addTo(map))}});
+// roads
+const RS={1:[7,'#ffffff'],2:[6,'#ffffff'],3:[4.5,'#ffffff'],4:[3,'#fbf7ee'],5:[4,'#fbf7ee'],6:[1.6,'#fbf7ee']};
+['6','4','3','5','2','1'].forEach(c=>D.roads.filter(r=>r[0]===c).forEach(r=>{
+ const ll=r[3].map(LL);
+ if(c!=='6')L.polyline(ll,{renderer:R,color:'#cdbb92',weight:RS[c][0]+2,interactive:false,lineCap:'round'}).addTo(map);
+ L.polyline(ll,{renderer:R,color:RS[c][1],weight:RS[c][0],dashArray:c==='6'?'3 4':null,interactive:false,lineCap:'round'}).addTo(map)}));
+D.piers.forEach(p=>L.polyline(p.map(LL),{renderer:R,color:'#5d7a8f',weight:2.2,interactive:false}).addTo(map));
+// pontoons
+const ponLayer={};
+ALL.filter(o=>o.cat==='ponton').forEach(o=>{
+ const ls=o.lines.map(l=>L.polyline(l.map(LL),{renderer:R,color:'#0d2b45',weight:3.5,lineCap:'round'}).on('click',()=>select(o,false)).addTo(map));
+ const t=L.tooltip({permanent:true,direction:'center',className:'pt',interactive:true}).setLatLng(LL(o.tip)).setContent(esc(o.short));
+ t.addTo(map);t.getElement&&t.getElement()&&t.getElement().addEventListener('click',()=>select(o,false));
+ ponLayer[o.id]={ls,t};
+});
+// marina labels + dots
+const dotLayer={};
+ALL.filter(o=>o.cat!=='ponton').forEach(o=>{
+ const col={marina:'#1f6f8b',service:'#2e8b57',quai:'#7a6a4f',hotel:'#8a4f9e',commerce:'#c0392b'}[o.cat];
+ const m=L.circleMarker(LL(o.p),{renderer:R,radius:o.cat==='marina'?4.5:4,color:'#fff',weight:1.5,fillColor:col,fillOpacity:1}).on('click',()=>select(o,false)).addTo(map);
+ if(o.cat==='marina'||o.cat==='quai'||o.cat==='hotel')m.bindTooltip(esc(o.name),{permanent:true,direction:'right',offset:[5,0],className:'lbl'});
+ dotLayer[o.id]=m;
+});
+function zoomCls(){const z=map.getZoom(),el=document.getElementById('map');el.classList.toggle('z-lo',z<16.5);el.classList.toggle('z-xlo',z<15.25)}
+map.on('zoomend',zoomCls);zoomCls();
+
+/* ---------- graphe routier ---------- */
+const nodes=new Map(),pts=[];const adjF=[],adjC=[],adjU=[];
+const nid=p=>{const k=p[0]+','+p[1];let i=nodes.get(k);if(i===undefined){i=pts.length;nodes.set(k,i);pts.push(p);adjF.push([]);adjC.push([]);adjU.push([])}return i};
+const RNAME=['','route','voie','rue','voie de desserte','quai piéton','cheminement piéton'];
+D.roads.forEach(r=>{const [c,name,ow,p]=r;const car=+c<=4;const nm=name||RNAME[+c];
+ for(let i=0;i<p.length-1;i++){const a=nid(p[i]),b=nid(p[i+1]),w=M(p[i],p[i+1]);
+  adjF[a].push([b,w,nm]);adjF[b].push([a,w,nm]);
+  if(car){adjC[a].push([b,w,nm]);if(!ow)adjC[b].push([a,w,nm]);adjU[a].push([b,w,nm]);adjU[b].push([a,w,nm])}}});
+const ccomp=new Int32Array(pts.length).fill(-1);var CMAIN=0;{let c=0,bs=0;for(let s=0;s<pts.length;s++){if(ccomp[s]>=0||!adjU[s].length)continue;let n=0;const st=[s];ccomp[s]=c;while(st.length){const u=st.pop();n++;for(const [v] of adjU[u])if(ccomp[v]<0){ccomp[v]=c;st.push(v)}}if(n>bs){bs=n;CMAIN=c}c++}}
+const comp=new Int32Array(pts.length).fill(-1);{let c=0,best=0,bs=0;for(let s=0;s<pts.length;s++){if(comp[s]>=0)continue;let n=0;const st=[s];comp[s]=c;while(st.length){const u=st.pop();n++;for(const [v] of adjF[u])if(comp[v]<0){comp[v]=c;st.push(v)}}if(n>bs){bs=n;best=c}c++}var MAIN=best}
+function nearest(p,car){let best=-1,bd=1e9;for(let i=0;i<pts.length;i++){if(comp[i]!==MAIN)continue;if(car&&!adjC[i].length)continue;const d=M(p,pts[i]);if(d<bd){bd=d;best=i}}return [best,bd]}
+function nearList(p,car,k){const c=[];for(let i=0;i<pts.length;i++){if(comp[i]!==MAIN)continue;if(car&&!adjC[i].length)continue;c.push([M(p,pts[i]),i])}c.sort((a,b)=>a[0]-b[0]);return c.slice(0,k)}
+function sssp(s,car){const adj=car===2?adjU:car?adjC:adjF;const dist=new Float64Array(pts.length).fill(Infinity),prev=new Int32Array(pts.length).fill(-1),pn=new Array(pts.length);
+ const h=[[0,s]];dist[s]=0;
+ const push=x=>{h.push(x);let i=h.length-1;while(i>0){const j=(i-1)>>1;if(h[j][0]<=h[i][0])break;[h[i],h[j]]=[h[j],h[i]];i=j}};
+ const pop=()=>{const top=h[0],last=h.pop();if(h.length){h[0]=last;let i=0;for(;;){let l=2*i+1,r=l+1,m=i;if(l<h.length&&h[l][0]<h[m][0])m=l;if(r<h.length&&h[r][0]<h[m][0])m=r;if(m===i)break;[h[i],h[m]]=[h[m],h[i]];i=m}}return top};
+ while(h.length){const [d,u]=pop();if(d>dist[u])continue;for(const [v,w,nm] of adj[u]){const nd=d+w;if(nd<dist[v]){dist[v]=nd;prev[v]=u;pn[v]=nm;push([nd,v])}}}
+ return {dist,prev,pn};
+}
+// itinéraire : à pied = plus court chemin ; en voiture = marche -> voiture -> marche (stationnement au plus près)
+function chain(r,from){const out=[];for(let v=from;v!==-1;v=r.prev[v])out.push(v);return out}
+function namesOf(path,r){const n=[];for(let i=0;i<path.length-1;i++){const u=path[i],v=path[i+1];const e=(r?null:null);n.push([edgeName(u,v),M(pts[u],pts[v])])}return n}
+function edgeName(u,v){for(const [x,w,nm] of adjF[u])if(x===v)return nm;return 'voie'}
+function route(sp,tp,car){
+ const [s0,ds]=nearest(sp,false),[t0,dt]=nearest(tp,false);if(s0<0||t0<0)return null;
+ const fS=sssp(s0,false),fT=sssp(t0,false);
+ if(!car){if(!isFinite(fS.dist[t0]))return null;const p=chain(fS,t0).reverse();return {segs:[{walk:1,path:p}],len:fS.dist[t0]+ds+dt,walk:fS.dist[t0]+ds+dt,drive:0}}
+ const cand=(f,k)=>{const c=[];for(let i=0;i<pts.length;i++)if(ccomp[i]===CMAIN&&f.dist[i]<1200)c.push([f.dist[i],i]);c.sort((x,y)=>x[0]-y[0]);return c.slice(0,k)};
+ const S=cand(fS,12),T=cand(fT,25);let best=null;
+ for(const mode2 of [1,2]){for(const [ws,s] of S){const r=sssp(s,mode2);for(const [wt,tt] of T){if(!isFinite(r.dist[tt]))continue;const cost=ws*4+r.dist[tt]+wt*4;if(!best||cost<best.cost)best={cost,s,t:tt,ws,wt,r}}}if(best)break}
+ if(!best)return null;
+ const w1=chain(fS,best.s).reverse(),c=chain(best.r,best.t).reverse(),w2=chain(fT,best.t);
+ const segs=[];if(w1.length>1)segs.push({walk:1,path:w1});segs.push({walk:0,path:c});if(w2.length>1)segs.push({walk:1,path:w2});
+ return {segs,len:best.ws+best.r.dist[best.t]+best.wt+ds+dt,walk:best.ws+best.wt+ds+dt,drive:best.r.dist[best.t]};
+}
+/* ---------- sélection ---------- */
+let cur=null,pin=null,hl=[],routeLine=null,mode='foot',startMode='entree',me=null,meAcc=null,mePos=null,watch=null,pickStart=false,customStart=null;
+const START={entree:{n:'Entrée de Port Camargue (Rond-Point 2000)',p:[2296,4133]},capitainerie:{n:'Capitainerie',p:BYID['capitainerie']?BYID['capitainerie'].p:[2040,2612]},plagesud:{n:'Parking Plage Sud',p:[1440,2440]}};
+const pinIcon=L.divIcon({className:'',html:'<div class="pin"><svg width="34" height="34" viewBox="0 0 34 34"><path d="M17 33s11-11.2 11-19.5A11 11 0 0 0 6 13.5C6 21.8 17 33 17 33z" fill="#ff6b1a" stroke="#fff" stroke-width="2"/><circle cx="17" cy="13.5" r="4.2" fill="#fff"/></svg></div>',iconSize:[0,0]});
+function clearSel(){cur=null;if(pin){map.removeLayer(pin);pin=null}hl.forEach(l=>map.removeLayer(l));hl=[];clearRoute();document.querySelectorAll('.leaflet-tooltip.pt.sel').forEach(e=>e.classList.remove('sel'));if(location.hash)history.replaceState(null,'',location.pathname+location.search)}
+function clearRoute(){if(routeLine){routeLine.forEach(l=>map.removeLayer(l));routeLine=null}}
+function select(o,fly){
+ clearSel();cur=o;
+ pin=L.marker(LL(o.cat==='ponton'?o.tip:o.p),{icon:pinIcon,interactive:false,zIndexOffset:1000}).addTo(map);
+ let b=L.latLngBounds([LL(o.p)]);
+ if(o.cat==='ponton'){o.lines.forEach(l=>{const pl=L.polyline(l.map(LL),{renderer:R,color:'#ff6b1a',weight:6,lineCap:'round',interactive:false}).addTo(map);hl.push(pl);b.extend(pl.getBounds())});const t=ponLayer[o.id].t.getElement();t&&t.classList.add('sel')}
+ if(o.g)o.g.forEach(g=>{const pl=L.polygon(g.map(LL),{renderer:R,color:'#ff6b1a',weight:3,fillColor:'#ffb48a',fillOpacity:.9,interactive:false}).addTo(map);hl.push(pl);b.extend(pl.getBounds())});
+ if(fly!==false)setTimeout(()=>map.flyToBounds(b.pad(.5),Object.assign({maxZoom:18,duration:.6},padOpt())),30);
+ try{history.replaceState(null,'','#'+o.id)}catch(e){}
+ renderDet();
+}
+function renderDet(){
+ const o=cur;if(!o)return;const ll=LL(o.cat==='ponton'?(o.root||o.p):o.p),lat=ll[0].toFixed(5),lon=ll[1].toFixed(5);
+ const facts=[];
+ facts.push(['Type',o.cat==='ponton'?'Ponton '+(o.approx?'(lettre d’après le plan)':''):CAT[o.cat]]);
+ if(o.cat==='ponton'){if(o.basin)facts.push(['Bassin',o.basin]);if(o.road)facts.push(['Accès',o.road]);if(o.len)facts.push(['Longueur','≈ '+o.len+' m'])}
+ else{if(o.road)facts.push(['Accès',o.road]);if(o.pons&&o.pons.length)facts.push(['Pontons proches',o.pons.map(p=>'<a href="#ponton-'+slug(p)+'" data-go="ponton-'+slug(p)+'">'+esc(p)+'</a>').join(', ')]);if(o.note)facts.push(['Précision',o.note])}
+ facts.push(['GPS',lat+', '+lon]);
+ const g='https://www.google.com/maps/dir/?api=1&destination='+lat+','+lon+'&travelmode='+(mode==='foot'?'walking':'driving');
+ const w='https://waze.com/ul?ll='+lat+','+lon+'&navigate=yes';
+ const a='https://maps.apple.com/?daddr='+lat+','+lon+'&dirflg='+(mode==='foot'?'w':'d');
+ detEl.innerHTML='<button class="back" id="bk">← Retour à la liste</button><div><span class="tag">'+esc(o.cat==='ponton'?'Ponton':CAT[o.cat])+'</span></div><h2>'+esc(o.name)+'</h2>'+
+ '<dl class="facts">'+facts.map(f=>'<div><dt>'+esc(f[0])+'</dt><dd>'+(f[0]==='Pontons proches'?f[1]:esc(f[1]))+'</dd></div>').join('')+'</dl>'+
+ '<div class="btns"><button class="btn pri" id="go">Itinéraire sur le plan</button>'+
+ '<a class="btn" href="'+g+'" target="_blank" rel="noopener">Google Maps</a><a class="btn" href="'+w+'" target="_blank" rel="noopener">Waze</a>'+
+ '<a class="btn" href="'+a+'" target="_blank" rel="noopener">Plans (Apple)</a><button class="btn" id="cp">Copier GPS</button></div>'+
+ '<div class="route" id="rt"></div>';
+ detEl.style.display='block';listEl.innerHTML='';document.getElementById('panel').classList.add('detail');
+ document.getElementById('bk').onclick=()=>{clearSel();renderList()};
+ document.getElementById('go').onclick=()=>{document.getElementById('rt').style.display='block';renderRoute()};
+ document.getElementById('cp').onclick=async()=>{const txt=o.name+' – Port Camargue : '+lat+', '+lon+' – https://www.google.com/maps?q='+lat+','+lon;try{await navigator.clipboard.writeText(txt);toast('Coordonnées copiées : '+lat+', '+lon)}catch(e){toast('Copie impossible ici. GPS : '+lat+', '+lon,8000)}};
+ detEl.querySelectorAll('[data-go]').forEach(x=>x.onclick=e=>{e.preventDefault();select(BYID[x.dataset.go],true)});
+ if(routeLine)renderRoute();
+}
+function startPoint(){
+ if(startMode==='gps')return mePos?{n:'Ma position',p:mePos}:null;
+ if(startMode==='carte')return customStart?{n:'Point choisi sur la carte',p:customStart}:null;
+ return START[startMode];
+}
+function renderRoute(){
+ const box=document.getElementById('rt');if(!box||!cur)return;
+ const target=cur.cat==='ponton'?(cur.root||cur.p):cur.p;
+ const opts='<select id="st" aria-label="Point de départ"><option value="entree">Départ : entrée du port (Rond-Point 2000)</option><option value="gps">Départ : ma position GPS</option><option value="capitainerie">Départ : Capitainerie</option><option value="plagesud">Départ : parking Plage Sud</option><option value="carte">Départ : toucher la carte…</option></select>';
+ let html=opts+'<div class="seg"><button data-m="foot" aria-pressed="'+(mode==='foot')+'">À pied</button><button data-m="car" aria-pressed="'+(mode==='car')+'">En voiture</button></div>';
+ const s=startPoint();clearRoute();
+ if(!s){html+='<div class="note">'+(startMode==='gps'?'En attente de votre position GPS… (autorisez la localisation). Si elle reste bloquée, utilisez Google Maps ou Waze ci-dessus.':'Touchez la carte à l’endroit où vous êtes.')+'</div>'}
+ else{
+  let car=mode==='car';let r=route(s.p,target,car),fb=false;
+  if(!r&&car){car=false;fb=true;r=route(s.p,target,false)}
+  if(!r){html+='<div class="note">Pas d’itinéraire trouvé sur le plan. Utilisez Google Maps ou Waze.</div>'}
+  else{
+   const time=r.walk/1.25+r.drive/6.5;const all=[LL(s.p)];routeLine=[];
+   r.segs.forEach((sg,i)=>{const ll=sg.path.map(k=>LL(pts[k]));if(i===0)ll.unshift(LL(s.p));if(i===r.segs.length-1)ll.push(LL(target));all.push(...ll);
+    routeLine.push(L.polyline(ll,{color:'#fff',weight:9,opacity:.9,interactive:false,lineJoin:'round'}).addTo(map));
+    routeLine.push(L.polyline(ll,{color:sg.walk?'#ff6b1a':'#0d2b45',weight:5,dashArray:sg.walk&&car?'2 8':null,lineCap:'round',lineJoin:'round',interactive:false}).addTo(map))});
+   const steps=[];r.segs.forEach(sg=>{for(let i=0;i<sg.path.length-1;i++){const n=(car&&sg.walk?'à pied : ':'')+edgeName(sg.path[i],sg.path[i+1]);const d=M(pts[sg.path[i]],pts[sg.path[i+1]]);const l=steps[steps.length-1];if(l&&l[0]===n)l[1]+=d;else steps.push([n,d])}if(car&&!sg.walk)steps.push(['Stationnez au plus près',-1])});
+   const st=steps.filter(x=>x[1]>15||x[1]===-1);
+   html+='<div class="big">'+fmtD(r.len)+' · '+fmtT(time)+'</div><div class="note" style="margin-top:2px">Depuis : '+esc(s.n)+(car?' · '+fmtD(r.drive)+' en voiture + '+fmtD(r.walk)+' à pied':'')+(fb?' · tracé piéton (pas d’accès voiture fiable ici)':'')+'</div>'+
+   '<ol class="steps">'+st.map(x=>'<li>'+(x[1]===-1?'<b>'+esc(x[0])+'</b>':esc(x[0].charAt(0).toUpperCase()+x[0].slice(1))+' — '+fmtD(x[1]))+'</li>').join('')+'<li><b>Arrivée : '+esc(cur.name)+'</b></li></ol>';
+   if(fly!==false)map.fitBounds(L.latLngBounds(all).pad(.15),Object.assign({maxZoom:18},padOpt()));
+  }
+ }
+ html+='<div class="note">Itinéraire calculé sur le plan OpenStreetMap. Pour un guidage vocal en temps réel, ouvrez Google Maps ou Waze.</div>';
+ box.innerHTML=html;
+ const sel=document.getElementById('st');sel.value=startMode;
+ sel.onchange=()=>{startMode=sel.value;if(startMode==='gps')startGPS();if(startMode==='carte'){pickStart=true;toast('Touchez la carte pour indiquer votre point de départ.')}renderRoute()};
+ box.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{mode=b.dataset.m;renderDet();document.getElementById('rt').style.display='block';renderRoute()});
+}
+var fly=true;
+map.on('click',e=>{if(pickStart){pickStart=false;customStart=[Math.round((e.latlng.lat-43.5)*1e5),Math.round((e.latlng.lng-4.1)*1e5)];renderRoute()}});
+
+/* ---------- GPS ---------- */
+function startGPS(){
+ if(watch!==null)return;
+ if(!navigator.geolocation){toast('La géolocalisation n’est pas disponible sur cet appareil.');return}
+ document.getElementById('gps').setAttribute('aria-pressed','true');
+ try{
+ watch=navigator.geolocation.watchPosition(pos=>{
+  const la=pos.coords.latitude,lo=pos.coords.longitude;mePos=[Math.round((la-43.5)*1e5),Math.round((lo-4.1)*1e5)];
+  const inPort=HOME.pad(.3).contains([la,lo]);
+  if(!me){me=L.marker([la,lo],{icon:L.divIcon({className:'',html:'<div class="me"></div>',iconSize:[18,18],iconAnchor:[9,9]}),interactive:false,zIndexOffset:900}).addTo(map);meAcc=L.circle([la,lo],{radius:pos.coords.accuracy,color:'#1a73e8',weight:1,fillOpacity:.12,interactive:false}).addTo(map);
+   if(inPort)map.flyTo([la,lo],Math.max(map.getZoom(),17));else toast('Vous êtes hors de Port Camargue : l’itinéraire part de l’entrée du port. Utilisez Google Maps / Waze pour venir jusqu’ici.',8000)}
+  else{me.setLatLng([la,lo]);meAcc.setLatLng([la,lo]).setRadius(pos.coords.accuracy)}
+  if(!inPort&&startMode==='gps')startMode='entree';
+  if(cur&&startMode==='gps'&&document.getElementById('rt')&&document.getElementById('rt').style.display==='block'){fly=false;renderRoute();fly=true}
+ },err=>{watch=null;document.getElementById('gps').setAttribute('aria-pressed','false');
+  toast(err.code===1?'Localisation refusée ou bloquée dans cet aperçu. Ouvrez l’app hébergée sur votre téléphone, ou lancez Google Maps / Waze depuis la fiche.':'Position GPS indisponible pour le moment.',9000);
+  if(startMode==='gps'){startMode='entree';renderRoute()}
+ },{enableHighAccuracy:true,maximumAge:5000,timeout:20000});
+ }catch(e){watch=null;toast('Localisation bloquée dans cet aperçu : utilisez Google Maps / Waze depuis la fiche.',8000)}
+}
+document.getElementById('gps').onclick=()=>{if(watch!==null){navigator.geolocation.clearWatch(watch);watch=null;document.getElementById('gps').setAttribute('aria-pressed','false');if(me){map.removeLayer(me);map.removeLayer(meAcc);me=null;mePos=null}return}startGPS()};
+document.getElementById('home').onclick=()=>map.flyToBounds(HOME,Object.assign({duration:.5},padOpt()));
+
+/* ---------- fond satellite (fonctionne une fois l'app hébergée) ---------- */
+let sat=null;
+document.getElementById('sat').onclick=()=>{const b=document.getElementById('sat');
+ if(sat){map.removeLayer(sat);sat=null;b.setAttribute('aria-pressed','false');return}
+ sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19,opacity:.85,attribution:'Imagerie © Esri'});
+ let ok=false,errs=0;sat.on('tileload',()=>ok=true).on('tileerror',()=>{if(++errs===3&&!ok){map.removeLayer(sat);sat=null;b.setAttribute('aria-pressed','false');toast('Fond satellite indisponible dans cet aperçu (il fonctionne une fois l’app hébergée, ex. GitHub Pages).',8000)}});
+ sat.addTo(map);sat.bringToBack();b.setAttribute('aria-pressed','true');
+};
+
+/* ---------- démarrage ---------- */
+function fromHash(){const h=decodeURIComponent(location.hash.slice(1));if(h&&BYID[h]&&(!cur||cur.id!==h))select(BYID[h],true)}
+window.addEventListener('hashchange',fromHash);
+renderList();fromHash();
+}
+</script>
+</body>
+</html>

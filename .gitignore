@@ -1,0 +1,5 @@
+node_modules/
+src/data/land.json
+src/data/roads_fixed.json
+src/data/data.json
+__pycache__/
