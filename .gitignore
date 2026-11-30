@@ -3,3 +3,4 @@ src/data/land.json
 src/data/roads_fixed.json
 src/data/data.json
 __pycache__/
+src/data/qr_urls.json
