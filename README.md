@@ -10,6 +10,12 @@ Plan interactif des marinas, résidences, pontons et services de Port Camargue (
 
 L'application tient en un seul fichier, `index.html`, sans serveur ni dépendance externe : la carte est vectorielle et embarquée.
 
+## Places sur les pontons
+
+- Recherche : « K23 », « ponton K place 23 », « IC II 5 », « 2 15 ». Lien direct : `#place-k-23`.
+- Tant qu'un ponton n'a pas été relevé, la position des places est **estimée** : place 1 côté quai, impairs à gauche en regardant vers le bout, une place tous les 4 m de chaque côté.
+- **Relevé terrain** : sur la fiche d'un ponton, ouvrez « Relevé terrain ». Indiquez la 1re et la dernière place, les côtés et le côté des impairs. En option, calez au GPS sur la 1re et la dernière place. Le plan se met à jour tout de suite sur l'appareil. « Exporter tous les relevés » copie un JSON à coller dans `src/data/berths.json`, puis relancez `catalog.py` et `build.py` pour publier pour tout le monde.
+
 ## Mise en ligne (GitHub Pages)
 
 Dans **Settings → Pages**, choisissez « Deploy from a branch », la branche `main` et le dossier `/ (root)`. L'application est ensuite disponible à l'adresse `https://nexploria.github.io/port-camargue-marinas/`.
