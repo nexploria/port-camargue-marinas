@@ -88,16 +88,27 @@ ol.steps li{margin:2px 0}
 .me{width:18px;height:18px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 2px rgba(26,115,232,.35)}
 @media (prefers-reduced-motion:no-preference){.pin svg{animation:drop .45s cubic-bezier(.3,1.6,.5,1)}@keyframes drop{from{transform:translateY(-14px);opacity:0}}}
 @media (max-width:640px){
- #side{top:auto;bottom:0;left:0;width:100%;max-height:72%;gap:0}
- #side .card{border-radius:16px 16px 0 0}
- .head{padding:10px 12px}.brand h1{font-size:22px}.brand span{display:none}
- #list{max-height:30vh}
- #side{max-height:62%}
- .detail .chips,.detail .brand{display:none}
- .detail #det{max-height:42vh}
+ /* feuille coulissante : réduite (recherche seule), moitié, plein écran */
+ #side{top:auto;bottom:0;left:0;width:100%;max-height:none;height:var(--sheet-h,104px);gap:0;transition:height .25s cubic-bezier(.2,.8,.2,1)}
+ #side .card{border-radius:18px 18px 0 0;height:100%;max-height:100%;border-bottom:0;box-shadow:0 -6px 24px rgba(13,43,69,.2)}
+ .grab{display:flex;flex:none;height:24px;align-items:center;justify-content:center;cursor:grab;touch-action:none}
+ .grab span{width:44px;height:5px;border-radius:3px;background:#c3ced8}
+ .head{padding:0 12px 10px}.brand{display:none}
+ .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-top:8px;padding-bottom:2px}.chips::-webkit-scrollbar{display:none}.chip{flex:none}
+ #side[data-sheet=min] .chips{display:none}
+ .detail .chips{display:none}
+ #list,.detail #det{max-height:none}
+ #det{padding:6px 16px 16px}
  #det h2{font-size:26px}
  #tools{top:10px;right:10px}
+ .leaflet-control-zoom{display:none}
+ .leaflet-bottom{bottom:var(--sheet-h,104px);transition:bottom .25s}
+ .leaflet-control-attribution{font-size:10px;line-height:1.3;max-width:78vw}
+ .detail .head{display:none}
+ #side[data-sheet=max]~#tools,#side[data-sheet=max]~#map .leaflet-bottom{visibility:hidden}
 }
+@media (min-width:641px){.grab{display:none}}
+#q::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
 </style>
 </head>
 <body>
@@ -209,16 +220,31 @@ function byHash(h){if(BYID[h])return BYID[h];const m=h.match(/^place-(.+)-(\d+)$
 qEl.addEventListener('input',renderList);
 qEl.addEventListener('keydown',e=>{if(e.key==='Enter'){const bt=parseBerth(qEl.value.trim());if(bt&&!bt.out){select(bt,true);return}const r=search(qEl.value.trim());if(r[0])select(r[0],true)}});
 document.getElementById('clr').onclick=()=>{qEl.value='';clearSel();renderList();qEl.focus()};
-document.querySelectorAll('.chip').forEach(c=>c.onclick=()=>{filter=c.dataset.f;document.querySelectorAll('.chip').forEach(x=>x.setAttribute('aria-pressed',x===c));clearSel();renderList()});
+document.querySelectorAll('.chip').forEach(c=>c.onclick=()=>{filter=c.dataset.f;document.querySelectorAll('.chip').forEach(x=>x.setAttribute('aria-pressed',x===c));clearSel();renderList();if(MOB()&&sheet==='min')setSheet('mid')});
 
 /* ---------- carte ---------- */
-const map=L.map('map',{zoomControl:false,minZoom:14,maxZoom:20,zoomSnap:.25,preferCanvas:true,attributionControl:true,maxBounds:[[43.500,4.105],[43.532,4.160]]});
+const map=L.map('map',{zoomControl:false,minZoom:14,maxZoom:20,zoomSnap:.25,preferCanvas:true,attributionControl:true,maxBounds:innerWidth<=640?[[43.470,4.095],[43.535,4.165]]:[[43.500,4.105],[43.532,4.160]]});
 L.control.zoom({position:'bottomright'}).addTo(map);
 map.attributionControl.setPrefix('').addAttribution('Données © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · positions «&nbsp;approx.&nbsp;» d’après le plan du port');
 const R=L.canvas({padding:.5});
 const HOME=L.latLngBounds([43.5090,4.1225],[43.5245,4.1450]);
 const sideEl=document.getElementById('side');
-function padOpt(){return innerWidth<=640?{paddingTopLeft:[0,60],paddingBottomRight:[0,sideEl.offsetHeight]}:{paddingTopLeft:[sideEl.offsetWidth+24,0]}}
+/* ---------- mobile : feuille coulissante (réduite / moitié / plein écran) ---------- */
+const MOB=()=>innerWidth<=640,panelEl=document.getElementById('panel');let sheet='min';
+const grab=document.createElement('div');grab.className='grab';grab.setAttribute('role','button');grab.tabIndex=0;grab.setAttribute('aria-label','Agrandir ou réduire le panneau');grab.innerHTML='<span></span>';panelEl.prepend(grab);
+function snapH(s){const vh=innerHeight;return s==='max'?Math.round(vh*.86):s==='mid'?Math.round(vh*.45):(panelEl.classList.contains('detail')?150:108)}
+function setSheet(s){sheet=s;sideEl.dataset.sheet=s;sideEl.style.transition='';sideEl.parentElement.style.setProperty('--sheet-h',MOB()?snapH(s)+'px':'0px');grab.setAttribute('aria-expanded',s!=='min')}
+let drag=null;
+grab.addEventListener('pointerdown',e=>{if(!MOB())return;drag={y:e.clientY,h:sideEl.offsetHeight,moved:false};try{grab.setPointerCapture(e.pointerId)}catch(_){}sideEl.style.transition='none'});
+grab.addEventListener('pointermove',e=>{if(!drag)return;const dy=drag.y-e.clientY;if(Math.abs(dy)>5)drag.moved=true;sideEl.parentElement.style.setProperty('--sheet-h',Math.max(90,Math.min(innerHeight*.92,drag.h+dy))+'px')});
+const endDrag=()=>{if(!drag)return;const h=sideEl.offsetHeight,moved=drag.moved;drag=null;if(!moved){setSheet(sheet==='min'?'mid':sheet==='mid'?'max':'min');return}setSheet(['min','mid','max'].map(s=>[Math.abs(snapH(s)-h),s]).sort((a,b)=>a[0]-b[0])[0][1])};
+grab.addEventListener('pointerup',endDrag);grab.addEventListener('pointercancel',endDrag);
+grab.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setSheet(sheet==='min'?'mid':sheet==='mid'?'max':'min')}};
+qEl.addEventListener('focus',()=>{if(MOB()&&sheet==='min')setSheet('mid')});
+qEl.addEventListener('input',()=>{if(MOB()&&sheet==='min')setSheet('mid')});
+addEventListener('resize',()=>setSheet(sheet));
+setSheet('min');
+function padOpt(){return MOB()?{paddingTopLeft:[0,60],paddingBottomRight:[0,snapH(sheet)]}:{paddingTopLeft:[sideEl.offsetWidth+24,0]}}
 map.fitBounds(HOME,padOpt());
 D.land.forEach(poly=>L.polygon(poly.map(r=>r.map(LL)),{renderer:R,stroke:true,color:'#d8c9a4',weight:1,fillColor:'#f1e6cc',fillOpacity:1,interactive:false}).addTo(map));
 D.water.forEach(w=>L.polygon(w.map(LL),{renderer:R,stroke:false,fillColor:'#bcd9e3',fillOpacity:1,interactive:false}).addTo(map));
@@ -249,7 +275,7 @@ ALL.filter(o=>o.cat!=='ponton').forEach(o=>{
  dotLayer[o.id]=m;
 });
 function zoomCls(){const z=map.getZoom(),el=document.getElementById('map');el.classList.toggle('z-lo',z<16.5);el.classList.toggle('z-mid',z<17.75);el.classList.toggle('z-xlo',z<15.25)}
-map.on('zoomend',zoomCls);zoomCls();
+map.on('dragstart',()=>{if(!MOB())return;if(sheet==='max')setSheet('mid');else if(!panelEl.classList.contains('detail')&&sheet==='mid'){qEl.blur();setSheet('min')}});map.on('zoomend',zoomCls);zoomCls();
 
 /* ---------- graphe routier ---------- */
 const nodes=new Map(),pts=[];const adjF=[],adjC=[],adjU=[];
@@ -327,7 +353,7 @@ function renderDet(){
  '<a class="btn" href="'+g+'" target="_blank" rel="noopener">Google Maps</a><a class="btn" href="'+w+'" target="_blank" rel="noopener">Waze</a>'+
  '<a class="btn" href="'+a+'" target="_blank" rel="noopener">Plans (Apple)</a><button class="btn" id="cp">Copier GPS</button></div>'+
  '<div class="route" id="rt"></div>'+(o.cat==='ponton'||o.cat==='place'?surveyHTML(o.cat==='place'?o.pon:o):'');
- detEl.style.display='block';listEl.innerHTML='';document.getElementById('panel').classList.add('detail');
+ detEl.style.display='block';listEl.innerHTML='';document.getElementById('panel').classList.add('detail');detEl.scrollTop=0;if(MOB()&&sheet!=='max')setSheet('mid');
  document.getElementById('bk').onclick=()=>{clearSel();renderList()};
  document.getElementById('go').onclick=()=>{document.getElementById('rt').style.display='block';renderRoute()};
  document.getElementById('cp').onclick=async()=>{const txt=o.name+' – Port Camargue : '+lat+', '+lon+' – https://www.google.com/maps?q='+lat+','+lon;try{await navigator.clipboard.writeText(txt);toast('Coordonnées copiées : '+lat+', '+lon)}catch(e){toast('Copie impossible ici. GPS : '+lat+', '+lon,8000)}};
