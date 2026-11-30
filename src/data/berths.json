@@ -1,1 +1,9 @@
-{"Espiguette": {"first": 1, "last": 33, "sides": "d", "odd": "g", "note": "33 places multicoques, côté nord du ponton (estimation)"}}
+{
+ "Espiguette": {
+  "first": 1,
+  "last": 33,
+  "sides": "g",
+  "odd": "g",
+  "note": "33 places catamarans (12 à 19 m), côté sud du ponton, place 1 côté quai (estimation)"
+ }
+}
