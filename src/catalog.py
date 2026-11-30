@@ -133,9 +133,16 @@ for pt in pontoons:
 for pt in pontoons:
     if pt['n']=='Espiguette':
         seg=pt['l'][0]; e,o=(seg[0],seg[-1]) if seg[0][1]>seg[-1][1] else (seg[-1],seg[0]); pt['root']=list(e); pt['tip']=list(o)
+        pt['pass']=1; pt['r']="À pied pour tous · en voiture : titulaires d'un pass uniquement, le matin jusqu'à 12 h"
 # ---- map layers ----
 land=json.load(open('data/land.json'))
 rd=json.load(open('data/roads_fixed.json'))
+# Voie du Chenal Sud (quai nord) : voitures avec pass uniquement (matin jusqu'à 12 h), piétons pour tous
+for r in rd:
+    if r[3] and tuple(r[3][0])==(1093,2890) and tuple(r[3][-1])==(1046,2063): r[1]='Voie du Chenal Sud'; r.append('pass')
+rd.append(['6','Voie du Chenal Sud',0,[[1092,2899],[1093,2890]],'pass'])
+rd.append(['6','Voie du Chenal Sud',0,[[1046,2063],[1057,2041]],'pass'])
+assert sum(1 for r in rd if len(r)>4)==3
 water=[w['p'] for w in W if w['c']=='w']
 piers_other=[w['p'] for w in W if w['c']=='p' and not (w['n'] and len(w['n'])<=2)]
 for it in items:

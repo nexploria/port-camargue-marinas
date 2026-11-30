@@ -146,7 +146,7 @@ const toast=(t,ms=5200)=>{const e=document.getElementById('toast');e.textContent
 /* ---------- catalogue ---------- */
 const ALL=[];
 D.items.forEach(it=>ALL.push({id:slug(it.n),name:it.n,cat:it.c,p:it.p,g:it.g,alias:it.a,src:it.s,note:it.note,road:it.r,pons:it.pn}));
-D.pontoons.forEach(pt=>ALL.push({id:'ponton-'+slug(pt.n),name:pt.full||('Ponton '+pt.n),short:pt.n,cat:'ponton',p:pt.m,lines:pt.l,basin:pt.b,len:pt.len,road:pt.r,root:pt.root,tip:pt.tip,approx:pt.approx,alias:['ponton '+pt.n,'quai '+pt.n].concat(pt.alias||[])}));
+D.pontoons.forEach(pt=>ALL.push({id:'ponton-'+slug(pt.n),name:pt.full||('Ponton '+pt.n),short:pt.n,cat:'ponton',p:pt.m,lines:pt.l,basin:pt.b,len:pt.len,road:pt.r,pass:pt.pass,root:pt.root,tip:pt.tip,approx:pt.approx,alias:['ponton '+pt.n,'quai '+pt.n].concat(pt.alias||[])}));
 ALL.forEach(o=>{o.key=norm(o.name);o.tk=toks(o.name);o.akeys=(o.alias||[]).map(norm)});
 const BYID=Object.fromEntries(ALL.map(o=>[o.id,o]));
 
@@ -255,15 +255,17 @@ map.on('zoomend',zoomCls);zoomCls();
 const nodes=new Map(),pts=[];const adjF=[],adjC=[],adjU=[];
 const nid=p=>{const k=p[0]+','+p[1];let i=nodes.get(k);if(i===undefined){i=pts.length;nodes.set(k,i);pts.push(p);adjF.push([]);adjC.push([]);adjU.push([])}return i};
 const RNAME=['','route','voie','rue','voie de desserte','quai piéton','cheminement piéton'];
-D.roads.forEach(r=>{const [c,name,ow,p]=r;const car=+c<=4;const nm=name||RNAME[+c];
+const adjP=[],PASSN=new Set();let adjCP=null;
+D.roads.forEach(r=>{const [c,name,ow,p,fl]=r;const pass=fl==='pass',car=+c<=4&&!pass;const nm=name||RNAME[+c];
  for(let i=0;i<p.length-1;i++){const a=nid(p[i]),b=nid(p[i+1]),w=M(p[i],p[i+1]);
-  adjF[a].push([b,w,nm]);adjF[b].push([a,w,nm]);
+  adjF[a].push([b,w,nm]);adjF[b].push([a,w,nm]);if(pass){adjP.push([a,b,w,nm]);PASSN.add(a);PASSN.add(b)}
   if(car){adjC[a].push([b,w,nm]);if(!ow)adjC[b].push([a,w,nm]);adjU[a].push([b,w,nm]);adjU[b].push([a,w,nm])}}});
 const ccomp=new Int32Array(pts.length).fill(-1);var CMAIN=0;{let c=0,bs=0;for(let s=0;s<pts.length;s++){if(ccomp[s]>=0||!adjU[s].length)continue;let n=0;const st=[s];ccomp[s]=c;while(st.length){const u=st.pop();n++;for(const [v] of adjU[u])if(ccomp[v]<0){ccomp[v]=c;st.push(v)}}if(n>bs){bs=n;CMAIN=c}c++}}
 const comp=new Int32Array(pts.length).fill(-1);{let c=0,best=0,bs=0;for(let s=0;s<pts.length;s++){if(comp[s]>=0)continue;let n=0;const st=[s];comp[s]=c;while(st.length){const u=st.pop();n++;for(const [v] of adjF[u])if(comp[v]<0){comp[v]=c;st.push(v)}}if(n>bs){bs=n;best=c}c++}var MAIN=best}
 function nearest(p,car){let best=-1,bd=1e9;for(let i=0;i<pts.length;i++){if(comp[i]!==MAIN)continue;if(car&&!adjC[i].length)continue;const d=M(p,pts[i]);if(d<bd){bd=d;best=i}}return [best,bd]}
 function nearList(p,car,k){const c=[];for(let i=0;i<pts.length;i++){if(comp[i]!==MAIN)continue;if(car&&!adjC[i].length)continue;c.push([M(p,pts[i]),i])}c.sort((a,b)=>a[0]-b[0]);return c.slice(0,k)}
-function sssp(s,car){const adj=car===2?adjU:car?adjC:adjF;const dist=new Float64Array(pts.length).fill(Infinity),prev=new Int32Array(pts.length).fill(-1),pn=new Array(pts.length);
+function getAdjCP(){if(!adjCP){adjCP=adjC.map(x=>x.slice());adjP.forEach(([a,b,w,nm])=>{adjCP[a].push([b,w,nm]);adjCP[b].push([a,w,nm])})}return adjCP}
+function sssp(s,car){const adj=car===3?getAdjCP():car===2?adjU:car?adjC:adjF;const dist=new Float64Array(pts.length).fill(Infinity),prev=new Int32Array(pts.length).fill(-1),pn=new Array(pts.length);
  const h=[[0,s]];dist[s]=0;
  const push=x=>{h.push(x);let i=h.length-1;while(i>0){const j=(i-1)>>1;if(h[j][0]<=h[i][0])break;[h[i],h[j]]=[h[j],h[i]];i=j}};
  const pop=()=>{const top=h[0],last=h.pop();if(h.length){h[0]=last;let i=0;for(;;){let l=2*i+1,r=l+1,m=i;if(l<h.length&&h[l][0]<h[m][0])m=l;if(r<h.length&&h[r][0]<h[m][0])m=r;if(m===i)break;[h[i],h[m]]=[h[m],h[i]];i=m}}return top};
@@ -274,20 +276,20 @@ function sssp(s,car){const adj=car===2?adjU:car?adjC:adjF;const dist=new Float64
 function chain(r,from){const out=[];for(let v=from;v!==-1;v=r.prev[v])out.push(v);return out}
 function namesOf(path,r){const n=[];for(let i=0;i<path.length-1;i++){const u=path[i],v=path[i+1];const e=(r?null:null);n.push([edgeName(u,v),M(pts[u],pts[v])])}return n}
 function edgeName(u,v){for(const [x,w,nm] of adjF[u])if(x===v)return nm;return 'voie'}
-function route(sp,tp,car){
+function route(sp,tp,car,pass){
  const [s0,ds]=nearest(sp,false),[t0,dt]=nearest(tp,false);if(s0<0||t0<0)return null;
  const fS=sssp(s0,false),fT=sssp(t0,false);
  if(!car){if(!isFinite(fS.dist[t0]))return null;const p=chain(fS,t0).reverse();return {segs:[{walk:1,path:p}],len:fS.dist[t0]+ds+dt,walk:fS.dist[t0]+ds+dt,drive:0}}
- const cand=(f,k)=>{const c=[];for(let i=0;i<pts.length;i++)if(ccomp[i]===CMAIN&&f.dist[i]<1200)c.push([f.dist[i],i]);c.sort((x,y)=>x[0]-y[0]);return c.slice(0,k)};
+ const cand=(f,k)=>{const c=[];for(let i=0;i<pts.length;i++)if((ccomp[i]===CMAIN||(pass&&PASSN.has(i)))&&f.dist[i]<1200)c.push([f.dist[i],i]);c.sort((x,y)=>x[0]-y[0]);return c.slice(0,k)};
  const S=cand(fS,12),T=cand(fT,25);let best=null;
- for(const mode2 of [1,2]){for(const [ws,s] of S){const r=sssp(s,mode2);for(const [wt,tt] of T){if(!isFinite(r.dist[tt]))continue;const cost=ws*4+r.dist[tt]+wt*4;if(!best||cost<best.cost)best={cost,s,t:tt,ws,wt,r}}}if(best)break}
+ for(const mode2 of pass?[3,1,2]:[1,2]){for(const [ws,s] of S){const r=sssp(s,mode2);for(const [wt,tt] of T){if(!isFinite(r.dist[tt]))continue;const cost=ws*4+r.dist[tt]+wt*4;if(!best||cost<best.cost)best={cost,s,t:tt,ws,wt,r}}}if(best)break}
  if(!best)return null;
  const w1=chain(fS,best.s).reverse(),c=chain(best.r,best.t).reverse(),w2=chain(fT,best.t);
  const segs=[];if(w1.length>1)segs.push({walk:1,path:w1});segs.push({walk:0,path:c});if(w2.length>1)segs.push({walk:1,path:w2});
  return {segs,len:best.ws+best.r.dist[best.t]+best.wt+ds+dt,walk:best.ws+best.wt+ds+dt,drive:best.r.dist[best.t]};
 }
 /* ---------- sélection ---------- */
-let cur=null,pin=null,hl=[],routeLine=null,mode='foot',startMode='entree',me=null,meAcc=null,mePos=null,watch=null,pickStart=false,customStart=null;
+let usePass=false;let cur=null,pin=null,hl=[],routeLine=null,mode='foot',startMode='entree',me=null,meAcc=null,mePos=null,watch=null,pickStart=false,customStart=null;
 const START={entree:{n:'Entrée de Port Camargue (Rond-Point 2000)',p:[2296,4133]},capitainerie:{n:'Capitainerie',p:BYID['capitainerie']?BYID['capitainerie'].p:[2040,2612]},plagesud:{n:'Parking Plage Sud',p:[1440,2440]}};
 const pinIcon=L.divIcon({className:'',html:'<div class="pin"><svg width="34" height="34" viewBox="0 0 34 34"><path d="M17 33s11-11.2 11-19.5A11 11 0 0 0 6 13.5C6 21.8 17 33 17 33z" fill="#ff6b1a" stroke="#fff" stroke-width="2"/><circle cx="17" cy="13.5" r="4.2" fill="#fff"/></svg></div>',iconSize:[0,0]});
 function showBerths(o,sel){const c=cfg(o);if(c.last-c.first>220)return;for(let n=c.first;n<=c.last;n++){const b=berthPos(o,n);if(!b)continue;const mk=L.circleMarker(LL(b.p),{renderer:R,radius:n===sel?7:3.2,color:'#fff',weight:1,fillColor:n===sel?'#ff6b1a':'#0d2b45',fillOpacity:n===sel?1:.75}).on('click',()=>select(makeBerth(o,n),false)).addTo(map);
@@ -347,7 +349,9 @@ function renderRoute(){
  const s=startPoint();clearRoute();
  if(!s){html+='<div class="note">'+(startMode==='gps'?'En attente de votre position GPS… (autorisez la localisation). Si elle reste bloquée, utilisez Google Maps ou Waze ci-dessus.':'Touchez la carte à l’endroit où vous êtes.')+'</div>'}
  else{
-  let car=mode==='car';let r=route(s.p,target,car),fb=false;
+  const pon=cur.cat==='place'?cur.pon:cur.cat==='ponton'?cur:null,hasPass=!!(pon&&pon.pass)&&mode==='car',late=new Date().getHours()>=12,passOK=hasPass&&usePass&&!late;
+  if(hasPass)html+='<label class="note" style="display:flex;gap:8px;align-items:center;margin:8px 0 0;cursor:pointer"><input type="checkbox" id="pass"'+(usePass?' checked':'')+'> J’ai un pass d’accès véhicule</label><div class="note">'+(usePass&&late?'Il est plus de 12 h : accès voiture fermé, fin du trajet à pied.':passOK?'Accès voiture jusqu’au ponton autorisé le matin, jusqu’à 12 h.':'Accès voiture au ponton réservé aux titulaires d’un pass, le matin jusqu’à 12 h. Sinon, stationnez et continuez à pied.')+'</div>';
+  let car=mode==='car';let r=route(s.p,target,car,passOK),fb=false;
   if(!r&&car){car=false;fb=true;r=route(s.p,target,false)}
   if(!r){html+='<div class="note">Pas d’itinéraire trouvé sur le plan. Utilisez Google Maps ou Waze.</div>'}
   else{
@@ -367,6 +371,7 @@ function renderRoute(){
  html+='<div class="note">Itinéraire calculé sur le plan OpenStreetMap. Pour un guidage vocal en temps réel, ouvrez Google Maps ou Waze.</div>';
  box.innerHTML=html;
  const sel=document.getElementById('st');sel.value=startMode;
+ const pc=document.getElementById('pass');if(pc)pc.onchange=()=>{usePass=pc.checked;renderRoute()};
  sel.onchange=()=>{startMode=sel.value;if(startMode==='gps')startGPS();if(startMode==='carte'){pickStart=true;toast('Touchez la carte pour indiquer votre point de départ.')}renderRoute()};
  box.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{mode=b.dataset.m;renderDet();document.getElementById('rt').style.display='block';renderRoute()});
 }
