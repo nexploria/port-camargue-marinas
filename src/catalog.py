@@ -96,6 +96,12 @@ for k,px in ic_plan.items():
     used.add(best); s=ic_seg[best]
     pontoons.append(dict(n=k,b='Bassin Isle Catherine (Marinas Sud)',l=[s],len=round(sum(dist(s[i],s[i+1]) for i in range(len(s)-1))),m=list(s[len(s)//2]),approx=1))
 print('IC matched',len(used),'of',len(ic_seg))
+# Ponton de l'Espiguette (multicoques, inauguré en 2023) : jetée sans nom dans OSM, au fond du Chenal Sud
+esp=[w['p'] for w in W if w['c']=='p' and not w['n'] and w['p'][0]==(1027,3575)]
+if esp:
+    s=esp[0]
+    pontoons.append(dict(n='Espiguette',full="Ponton de l'Espiguette",b='Chenal Sud · multicoques (catamarans de 12 à 19 m)',l=[s],len=round(sum(dist(s[i],s[i+1]) for i in range(len(s)-1))),m=list(s[len(s)//2]),alias=['espiguette','catamaran','catamarans','multicoque','multicoques']))
+print('Espiguette', 'ok' if esp else 'NOT FOUND')
 # ---- nearest road (access) ----
 roads=[w for w in W if w['c'] in '2345' and w['n'] and not w['n'].startswith('Rond')]
 def segd(p,a,b):
@@ -122,11 +128,15 @@ for pt in pontoons:
             d=segd(root,r['p'][i],r['p'][i+1])
             if d<best[0]: best=(d,r['n'])
     pt['r']=best[1] if best[0]<120 else ''
+# Espiguette : la passerelle d'accès est à l'extrémité est (vue satellite)
+for pt in pontoons:
+    if pt['n']=='Espiguette':
+        seg=pt['l'][0]; pt['root']=list(seg[-1]); pt['tip']=list(seg[0])
 # ---- map layers ----
 land=json.load(open('data/land.json'))
 rd=json.load(open('data/roads_fixed.json'))
 water=[w['p'] for w in W if w['c']=='w']
-piers_other=[w['p'] for w in W if w['c']=='p' and not (w['n'] and len(w['n'])<=2)]
+piers_other=[w['p'] for w in W if w['c']=='p' and not (w['n'] and len(w['n'])<=2) and w['p'][0]!=(1027,3575)]
 for it in items:
     if it['g'] is None: del it['g']
 import os
