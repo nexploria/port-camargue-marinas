@@ -667,6 +667,15 @@ svg.leaflet-image-layer.leaflet-interactive path {
 		print-color-adjust: exact;
 		}
 	}
+
+/* en-tête mobile : nom du port + zone */
+#porthdr{display:none}
+@media (max-width:640px){
+ #porthdr{display:flex;flex-direction:column;position:absolute;z-index:1000;top:calc(10px + env(safe-area-inset-top));left:10px;max-width:calc(100% - 170px);padding:7px 12px 7px 34px;border-radius:14px;background:rgba(255,255,255,.96);box-shadow:0 4px 16px rgba(13,43,69,.18);color:#0d2b45;line-height:1.15;pointer-events:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7z' fill='%23ff6b1a'/%3E%3Ccircle cx='12' cy='9' r='2.6' fill='%23fff'/%3E%3C/svg%3E");background-repeat:no-repeat;background-size:18px;background-position:10px 50%}
+ #porthdr b{font:700 17px Barlow,system-ui,sans-serif;white-space:nowrap}
+ #porthdr span{font-size:12.5px;color:#4a6378;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #side[data-sheet=max]~#porthdr{visibility:hidden}
+}
 </style>
 <style>
 /* VOICE: practical harbour-master, calm and precise.
@@ -895,6 +904,14 @@ map.attributionControl.setPrefix('').addAttribution('Données © <a href="https:
 const R=L.canvas({padding:.5});
 const HOME=L.latLngBounds([43.5090,4.1225],[43.5245,4.1450]);
 const sideEl=document.getElementById('side');
+/* ---------- en-tête mobile : port + zone exacte de l'élément choisi ---------- */
+const PORT={name:'Port Camargue',where:'Le Grau-du-Roi · Gard'};
+const hdr=document.createElement('div');hdr.id='porthdr';hdr.setAttribute('aria-live','polite');sideEl.parentElement.appendChild(hdr);
+const zoneOf=b=>(b||'').split(/ · | – | \(/)[0].replace(/^Darse 2.*/,'Darse 2').trim();
+function zoneFor(o){if(!o)return '';if(o.cat==='ponton')return zoneOf(o.basin);if(o.cat==='place')return zoneOf(o.pon.basin);let best=null,bd=400;ALL.forEach(x=>{if(x.cat!=='ponton')return;(x.lines||[[x.p]]).forEach(l=>l.forEach(q=>{const d=M(o.p,q);if(d<bd){bd=d;best=x}}))});return best?zoneOf(best.basin):''}
+function setHdr(o){const z=zoneFor(o),sub=o?[z,o.name].filter(Boolean).join(' · '):PORT.where;
+ hdr.innerHTML='<b>'+esc(PORT.name)+'</b><span>'+esc(sub||PORT.where)+'</span>';hdr.title=PORT.name+(sub?' · '+sub:'')}
+setHdr(null);
 /* ---------- mobile : feuille coulissante (réduite / moitié / plein écran) ---------- */
 const MOB=()=>innerWidth<=640,panelEl=document.getElementById('panel');let sheet='min';
 const grab=document.createElement('div');grab.className='grab';grab.setAttribute('role','button');grab.tabIndex=0;grab.setAttribute('aria-label','Agrandir ou réduire le panneau');grab.innerHTML='<span></span>';panelEl.prepend(grab);
@@ -986,7 +1003,7 @@ const START={entree:{n:'Entrée de Port Camargue (Rond-Point 2000)',p:[2296,4133
 const pinIcon=L.divIcon({className:'',html:'<div class="pin"><svg width="34" height="34" viewBox="0 0 34 34"><path d="M17 33s11-11.2 11-19.5A11 11 0 0 0 6 13.5C6 21.8 17 33 17 33z" fill="#ff6b1a" stroke="#fff" stroke-width="2"/><circle cx="17" cy="13.5" r="4.2" fill="#fff"/></svg></div>',iconSize:[0,0]});
 function showBerths(o,sel){const c=cfg(o);if(c.last-c.first>220)return;for(let n=c.first;n<=c.last;n++){const b=berthPos(o,n);if(!b)continue;const mk=L.circleMarker(LL(b.p),{renderer:R,radius:n===sel?7:3.2,color:'#fff',weight:1,fillColor:n===sel?'#ff6b1a':'#0d2b45',fillOpacity:n===sel?1:.75}).on('click',()=>select(makeBerth(o,n),false)).addTo(map);
  if(n===sel||n===c.first||n===c.last||n%5===0)mk.bindTooltip(String(n),{permanent:true,direction:b.side>0?'left':'right',offset:[b.side>0?-4:4,0],className:'bn'+(n===sel?' bsel':'')});hl.push(mk)}}
-function clearSel(){cur=null;if(pin){map.removeLayer(pin);pin=null}hl.forEach(l=>map.removeLayer(l));hl=[];clearRoute();document.querySelectorAll('.leaflet-tooltip.pt.sel').forEach(e=>e.classList.remove('sel'));if(location.hash)history.replaceState(null,'',location.pathname+location.search)}
+function clearSel(){cur=null;setHdr(null);if(pin){map.removeLayer(pin);pin=null}hl.forEach(l=>map.removeLayer(l));hl=[];clearRoute();document.querySelectorAll('.leaflet-tooltip.pt.sel').forEach(e=>e.classList.remove('sel'));if(location.hash)history.replaceState(null,'',location.pathname+location.search)}
 function clearRoute(){if(routeLine){routeLine.forEach(l=>map.removeLayer(l));routeLine=null}}
 function select(o,fly){
  clearSel();cur=o;
@@ -1019,7 +1036,7 @@ function renderDet(){
  '<a class="btn" href="'+g+'" target="_blank" rel="noopener">Google Maps</a><a class="btn" href="'+w+'" target="_blank" rel="noopener">Waze</a>'+
  '<a class="btn" href="'+a+'" target="_blank" rel="noopener">Plans (Apple)</a><button class="btn" id="cp">Copier GPS</button></div>'+
  '<div class="route" id="rt"></div>'+(o.cat==='ponton'||o.cat==='place'?surveyHTML(o.cat==='place'?o.pon:o):'');
- detEl.style.display='block';listEl.innerHTML='';document.getElementById('panel').classList.add('detail');detEl.scrollTop=0;if(MOB()&&sheet!=='max')setSheet('mid');
+ detEl.style.display='block';listEl.innerHTML='';document.getElementById('panel').classList.add('detail');detEl.scrollTop=0;if(MOB()&&sheet!=='max')setSheet('mid');setHdr(o);
  document.getElementById('bk').onclick=()=>{clearSel();renderList()};
  document.getElementById('go').onclick=()=>{document.getElementById('rt').style.display='block';renderRoute()};
  document.getElementById('cp').onclick=async()=>{const txt=o.name+' – Port Camargue : '+lat+', '+lon+' – https://www.google.com/maps?q='+lat+','+lon;try{await navigator.clipboard.writeText(txt);toast('Coordonnées copiées : '+lat+', '+lon)}catch(e){toast('Copie impossible ici. GPS : '+lat+', '+lon,8000)}};
