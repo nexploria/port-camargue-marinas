@@ -676,6 +676,17 @@ svg.leaflet-image-layer.leaflet-interactive path {
  #porthdr span{font-size:12.5px;color:#4a6378;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  #side[data-sheet=max]~#porthdr{visibility:hidden}
 }
+/* mes bons plans */
+.k-perso{background:#7c3aed}
+.favbar{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin:6px 0 10px}
+.favbar .btn{flex:0 1 auto}
+.favbar .btn.on{background:#fff1e8;border-color:#ff6b1a;color:#9a3a08}
+.mynote{display:block;margin:0 0 10px;font-size:13px;font-weight:600;color:#0d2b45}
+.mynote small{font-weight:400;color:#4a6378}
+.mynote textarea{display:block;width:100%;box-sizing:border-box;margin-top:4px;border:1px solid #c9d3dc;border-radius:10px;padding:8px 10px;font:inherit;font-weight:400;font-size:15px;resize:vertical}
+.pname{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600;flex:1 1 180px}
+.pname input{border:1px solid #c9d3dc;border-radius:10px;padding:9px 10px;font:inherit;font-size:16px;font-weight:400}
+.chip[data-f=fav]{color:#9a3a08}
 </style>
 <style>
 /* VOICE: practical harbour-master, calm and precise.
@@ -789,7 +800,7 @@ ol.steps li{margin:2px 0}
    <div class="brand"><h1>Marinas de Port Camargue</h1><span>Plan · recherche · itinéraire</span></div>
    <div class="sbox"><input id="q" type="search" autocomplete="off" placeholder="Marina, ponton ou place (ex. Les Naïades, K23)…" aria-label="Rechercher une marina, un ponton ou une place"><button id="clr" aria-label="Effacer">×</button></div>
    <div class="chips" role="group" aria-label="Filtrer">
-    <button class="chip" data-f="all" aria-pressed="true">Tout</button>
+    <button class="chip" data-f="all" aria-pressed="true">Tout</button><button class="chip" data-f="fav" aria-pressed="false">♥ Mes bons plans</button>
     <button class="chip" data-f="marina" aria-pressed="false">Marinas</button>
     <button class="chip" data-f="ponton" aria-pressed="false">Pontons</button>
     <button class="chip" data-f="service" aria-pressed="false">Services</button>
@@ -876,7 +887,8 @@ let filter='all';
 const CATQ={marina:'marina',marinas:'marina',residence:'marina',residences:'marina',ponton:'ponton',pontons:'ponton',quai:'quai',quais:'quai',hotel:'hotel',hotels:'hotel',commerce:'commerce',commerces:'commerce',magasin:'commerce',magasins:'commerce',service:'service',services:'service'};
 function search(q){
  q=q.replace(/\b(ic)\s*(\d)\b/i,'$1 $2');const n=norm(q),qt=toks(q),cq=CATQ[n];
- let res=ALL.filter(o=>filter==='all'||o.cat===filter||(filter==='service'&&(o.cat==='hotel'||o.cat==='commerce')));
+ if(filter==='fav'){const fl=favList();return n?fl.filter(o=>norm(o.name+' '+favNote(o.id)+' '+(o.cat==='place'?o.pon.name:'')).includes(n)):fl}
+ let res=ALL.filter(o=>(o.cat!=='perso'||(n&&filter==='all'))&&(filter==='all'||o.cat===filter||(filter==='service'&&(o.cat==='hotel'||o.cat==='commerce'))));
  if(n){res=res.map(o=>[Math.max(score(o,n,qt),cq&&o.cat===cq?95:0),o]).filter(x=>x[0]>0).sort((a,b)=>b[0]-a[0]||a[1].name.localeCompare(b[1].name,'fr')).map(x=>x[1])}
  else res=res.slice().sort((a,b)=>(a.cat==='ponton'&&b.cat==='ponton')?(a.short.length-b.short.length||a.short.localeCompare(b.short)):a.name.localeCompare(b.name,'fr',{numeric:true}));
  return res;
@@ -890,12 +902,48 @@ function renderList(){
  if(bt&&!bt.out)pre='<button class="row" role="option" data-berth="'+esc(bt.id)+'"><span class="ico k-ponton">'+esc(bt.pon.short)+'</span><span><b>'+esc(bt.name)+'</b><small>'+esc(bt.pon.name)+' · '+(bt.side>0?'à gauche':'à droite')+' en partant du quai · ≈ '+Math.round(bt.d)+' m'+(bt.c.src==='estimation'?' (estimation)':'')+'</small></span></button>';
  else if(bt&&bt.out)pre='<div class="row" style="cursor:default"><span>Le '+esc(bt.pon.name.replace(/^Ponton/,'ponton'))+' va de la place '+bt.c.first+' à '+bt.c.last+(bt.c.src==='estimation'?' (estimation en attente du relevé terrain)':'')+'.</span></div>';
  if(pre&&!res.length){listEl.innerHTML=pre;return}
+ if(filter==='fav'&&!q){const add='<button class="row addpin" id="addpin"><span class="ico k-perso">+</span><span><b>Ajouter un repère sur la carte</b><small>Un mouillage, un parking, une bonne adresse…</small></span></button>';
+  if(!res.length){listEl.innerHTML='<div class="row" style="cursor:default"><span><b>Vos bons plans, toujours sous la main</b><br>Touchez ♡ sur une fiche (shipchandler, mécanicien, restaurant…) ou « C’est ma place » sur votre place : ils s’affichent ici. Gardés sur ce téléphone, sans compte.</span></div>'+add;document.getElementById('addpin').onclick=startPickPin;return}
+  listEl.innerHTML=res.map(o=>'<button class="row" role="option" data-id="'+esc(o.id)+'"><span class="ico k-'+(o.cat==='place'?'ponton':o.cat)+'">'+esc(o.cat==='ponton'?o.short:o.cat==='place'?o.pon.short:ICO[o.cat])+'</span><span><b>'+(o.id===MYPLACE?'⚓ ':'')+esc(o.name)+'</b><small>'+esc(favNote(o.id)||(o.id===MYPLACE?'Ma place · '+o.pon.name:sub(o)))+'</small></span></button>').join('')+add;document.getElementById('addpin').onclick=startPickPin;return}
  if(!res.length&&/^\d{1,3}$/.test(q)){listEl.innerHTML='<div class="row" style="cursor:default"><span>Pour une place, tapez la lettre ou le numéro du ponton puis le numéro de la place : «&nbsp;K'+esc(q)+'&nbsp;», «&nbsp;D'+esc(q)+'&nbsp;», «&nbsp;2 '+esc(q)+'&nbsp;».</span></div>';return}
  if(!res.length){listEl.innerHTML='<div class="row" style="cursor:default"><span>Aucun résultat pour «&nbsp;'+esc(q)+'&nbsp;». Essayez un nom partiel (ex. «&nbsp;naia&nbsp;», «&nbsp;ulysse&nbsp;») ou une lettre de ponton.</span></div>';return}
  const cap=q&&!CATQ[norm(q)]?80:200;listEl.innerHTML=pre+res.slice(0,cap).map(o=>'<button class="row" role="option" data-id="'+esc(o.id)+'"><span class="ico k-'+o.cat+'">'+esc(o.cat==='ponton'?o.short:ICO[o.cat])+'</span><span><b>'+esc(o.name)+'</b><small>'+esc(sub(o))+'</small></span></button>').join('')+(res.length>cap?'<div class="note" style="padding:8px 14px">'+(res.length-cap)+' autres résultats : affinez la recherche.</div>':'');
 }
-listEl.addEventListener('click',e=>{const bb=e.target.closest('[data-berth]');if(bb){const x=byHash(bb.dataset.berth);if(x)select(x,true);return}const b=e.target.closest('[data-id]');if(b)select(BYID[b.dataset.id],true)});
+listEl.addEventListener('click',e=>{const bb=e.target.closest('[data-berth]');if(bb){const x=byHash(bb.dataset.berth);if(x)select(x,true);return}const b=e.target.closest('[data-id]');if(b){const o=byHash(b.dataset.id);if(o)select(o,true)}});
 function byHash(h){if(BYID[h])return BYID[h];const m=h.match(/^place-(.+)-(\d+)$/);if(!m)return null;const o=PONS.find(p=>slug(p.short)===m[1]);return o?makeBerth(o,+m[2]):null}
+
+/* ---------- mes bons plans (gardés sur cet appareil) ---------- */
+const FAVK='mv-fav',PINK='mv-pins',MYK='mv-ma-place';
+const ld=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||'null');return v==null?d:v}catch(e){return d}};
+const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let FAV=ld(FAVK,{}),PINS=ld(PINK,[]),MYPLACE=ld(MYK,null);
+if(typeof FAV!=='object'||Array.isArray(FAV))FAV={};if(!Array.isArray(PINS))PINS=[];
+CAT.perso='Mon repère';ICO.perso='★';
+function pinObj(x){return {id:x.id,name:x.name,cat:'perso',p:x.p,alias:[],key:norm(x.name),tk:toks(x.name),akeys:[]}}
+function addPinObj(x){const o=pinObj(x);const i=ALL.findIndex(a=>a.id===o.id);if(i>=0)ALL[i]=o;else ALL.push(o);BYID[o.id]=o;return o}
+PINS.forEach(addPinObj);
+const isFav=id=>!!FAV[id]||id===MYPLACE||id.startsWith('perso-');
+function favNote(id){if(id.startsWith('perso-')){const x=PINS.find(p=>p.id===id);return x&&x.note||''}return FAV[id]&&FAV[id].note||''}
+function setNote(id,t){if(id.startsWith('perso-')){const x=PINS.find(p=>p.id===id);if(x){x.note=t;sv(PINK,PINS)}}else{FAV[id]=Object.assign({at:Date.now()},FAV[id],{note:t});sv(FAVK,FAV)}}
+function toggleFav(o){if(FAV[o.id]){delete FAV[o.id];toast('Retiré de vos bons plans')}else{FAV[o.id]={at:Date.now()};toast('Ajouté à vos bons plans ♥ (filtre « Mes bons plans »)')}sv(FAVK,FAV)}
+function setMyPlace(o){if(MYPLACE===o.id){MYPLACE=null;toast('Ce n’est plus votre place')}else{MYPLACE=o.id;toast('C’est noté : '+o.name+' est votre place ⚓')}sv(MYK,MYPLACE)}
+function favList(){const out=[],seen=new Set();const push=o=>{if(o&&!seen.has(o.id)){seen.add(o.id);out.push(o)}};
+ if(MYPLACE)push(byHash(MYPLACE));
+ Object.keys(FAV).sort((a,b)=>(FAV[b].at||0)-(FAV[a].at||0)).forEach(id=>push(byHash(id)));
+ PINS.slice().reverse().forEach(x=>push(BYID[x.id]));return out}
+let pinLayer=null,pickPin=false;
+function drawPins(){if(pinLayer)map.removeLayer(pinLayer);pinLayer=L.layerGroup(PINS.map(x=>L.circleMarker(LL(x.p),{renderer:R,radius:7,color:'#fff',weight:2,fillColor:'#7c3aed',fillOpacity:1}).bindTooltip(esc(x.name),{direction:'top',offset:[0,-6]}).on('click',()=>select(BYID[x.id],false)))).addTo(map)}
+function favBar(o){if(o.cat==='place'){const mine=MYPLACE===o.id;return '<div class="favbar"><button class="btn'+(mine?' on':'')+'" id="myp" aria-pressed="'+mine+'">'+(mine?'⚓ Ma place':'⚓ C’est ma place')+'</button><button class="btn'+(FAV[o.id]?' on':'')+'" id="fav" aria-pressed="'+!!FAV[o.id]+'">'+(FAV[o.id]?'♥ Dans mes bons plans':'♡ Bon plan')+'</button></div>'}
+ if(o.cat==='perso')return '<div class="favbar"><label class="pname">Nom du repère<input id="pnm" maxlength="40" value="'+esc(o.name)+'"></label><button class="btn" id="pdel">Supprimer ce repère</button></div>';
+ return '<div class="favbar"><button class="btn'+(FAV[o.id]?' on':'')+'" id="fav" aria-pressed="'+!!FAV[o.id]+'">'+(FAV[o.id]?'♥ Dans mes bons plans':'♡ Ajouter à mes bons plans')+'</button></div>'}
+function noteHTML(o){if(!isFav(o.id))return '';return '<label class="mynote">Ma note <small>(visible seulement sur ce téléphone)</small><textarea id="mnote" rows="2" maxlength="300" placeholder="Ex. demander Jean, fermé le lundi, code portail…">'+esc(favNote(o.id))+'</textarea></label>'}
+function bindFav(o){const f=document.getElementById('fav');if(f)f.onclick=()=>{toggleFav(o);renderDet()};
+ const m=document.getElementById('myp');if(m)m.onclick=()=>{setMyPlace(o);renderDet()};
+ const n=document.getElementById('mnote');if(n)n.oninput=()=>setNote(o.id,n.value.slice(0,300));
+ const pn=document.getElementById('pnm');if(pn)pn.onchange=()=>{const v=pn.value.trim().slice(0,40)||'Mon repère';const x=PINS.find(p=>p.id===o.id);if(x){x.name=v;sv(PINK,PINS);const no=addPinObj(x);cur=no;drawPins();renderDet()}};
+ const pd=document.getElementById('pdel');if(pd)pd.onclick=()=>{PINS=PINS.filter(p=>p.id!==o.id);sv(PINK,PINS);const i=ALL.findIndex(a=>a.id===o.id);if(i>=0)ALL.splice(i,1);delete BYID[o.id];drawPins();clearSel();renderList();toast('Repère supprimé')}}
+function startPickPin(){pickPin=true;if(typeof MOB==='function'&&MOB())setSheet('min');toast('Touchez la carte à l’endroit de votre repère',8000)}
+
 qEl.addEventListener('input',renderList);
 qEl.addEventListener('keydown',e=>{if(e.key==='Enter'){const bt=parseBerth(qEl.value.trim());if(bt&&!bt.out){select(bt,true);return}const r=search(qEl.value.trim());if(r[0])select(r[0],true)}});
 document.getElementById('clr').onclick=()=>{qEl.value='';clearSel();renderList();qEl.focus()};
@@ -1033,7 +1081,7 @@ function renderDet(){
  const g='https://www.google.com/maps/dir/?api=1&destination='+nlat+','+nlon+'&travelmode='+(mode==='foot'?'walking':'driving');
  const w='https://waze.com/ul?ll='+nlat+','+nlon+'&navigate=yes';
  const a='https://maps.apple.com/?daddr='+nlat+','+nlon+'&dirflg='+(mode==='foot'?'w':'d');
- detEl.innerHTML='<button class="back" id="bk">← Retour à la liste</button><div><span class="tag">'+esc(o.cat==='ponton'?'Ponton':CAT[o.cat])+'</span></div><h2>'+esc(o.name)+'</h2>'+
+ detEl.innerHTML='<button class="back" id="bk">← Retour à la liste</button><div><span class="tag">'+esc(o.cat==='ponton'?'Ponton':CAT[o.cat])+'</span></div><h2>'+esc(o.name)+'</h2>'+favBar(o)+noteHTML(o)+
  '<dl class="facts">'+facts.map(f=>'<div><dt>'+esc(f[0])+'</dt><dd>'+(f[0]==='Pontons proches'||(f[0]==='Ponton'&&o.cat==='place')?f[1]:esc(f[1]))+'</dd></div>').join('')+'</dl>'+
  (o.cat==='ponton'?'<form class="goto" id="gt"><label for="gtn">Aller à la place n°</label><input id="gtn" type="number" inputmode="numeric" min="0" max="999"><button class="btn" type="submit">Voir</button></form>':'')+
  '<div class="btns"><button class="btn pri" id="go">Itinéraire sur le plan</button>'+
@@ -1046,7 +1094,7 @@ function renderDet(){
  document.getElementById('cp').onclick=async()=>{const txt=o.name+' – Port Camargue : '+lat+', '+lon+' – https://www.google.com/maps?q='+lat+','+lon;try{await navigator.clipboard.writeText(txt);toast('Coordonnées copiées : '+lat+', '+lon)}catch(e){toast('Copie impossible ici. GPS : '+lat+', '+lon,8000)}};
  detEl.querySelectorAll('[data-go]').forEach(x=>x.onclick=e=>{e.preventDefault();select(BYID[x.dataset.go],true)});
  const gt=document.getElementById('gt');if(gt)gt.onsubmit=e=>{e.preventDefault();const n=+document.getElementById('gtn').value;const b=makeBerth(o,n);if(b)select(b,true);else{const c=cfg(o);toast('Le '+o.name.replace(/^Ponton/,'ponton')+' va de la place '+c.first+' à '+c.last+'.')}};
- bindSurvey(o.cat==='place'?o.pon:o);
+ bindSurvey(o.cat==='place'?o.pon:o);bindFav(o);
  if(routeLine)renderRoute();
 }
 function startPoint(){
@@ -1089,7 +1137,7 @@ function renderRoute(){
  box.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{mode=b.dataset.m;renderDet();document.getElementById('rt').style.display='block';renderRoute()});
 }
 var fly=true;
-map.on('click',e=>{if(pickStart){pickStart=false;customStart=[Math.round((e.latlng.lat-43.5)*1e5),Math.round((e.latlng.lng-4.1)*1e5)];renderRoute()}});
+map.on('click',e=>{if(pickPin){pickPin=false;const x={id:'perso-'+Date.now().toString(36),name:'Mon repère '+(PINS.length+1),p:[Math.round((e.latlng.lat-43.5)*1e5),Math.round((e.latlng.lng-4.1)*1e5)]};PINS.push(x);sv(PINK,PINS);const o=addPinObj(x);drawPins();select(o,false);toast('Repère ajouté : donnez-lui un nom',2500);setTimeout(()=>{const i=document.getElementById('pnm');if(i){i.focus();i.select()}},300);return}if(pickStart){pickStart=false;customStart=[Math.round((e.latlng.lat-43.5)*1e5),Math.round((e.latlng.lng-4.1)*1e5)];renderRoute()}});
 
 /* ---------- relevé terrain des places ---------- */
 function surveyHTML(o){const c=cfg(o),l=LOCAL[o.short]||{};const v=(k,d)=>esc(l[k]!=null?l[k]:d);
@@ -1151,7 +1199,7 @@ document.getElementById('sat').onclick=()=>{const b=document.getElementById('sat
 /* ---------- démarrage ---------- */
 function fromHash(){const h=decodeURIComponent(location.hash.slice(1));if(!h||(cur&&cur.id===h))return;const o=byHash(h);if(o)select(o,true)}
 window.addEventListener('hashchange',fromHash);
-renderList();fromHash();
+drawPins();renderList();fromHash();
 }
 </script>
 </body>
