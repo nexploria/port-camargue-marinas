@@ -166,9 +166,10 @@ const toast=(t,ms=5200)=>{const e=document.getElementById('toast');e.textContent
 /* ---------- catalogue ---------- */
 const ALL=[];
 D.items.forEach(it=>ALL.push({id:slug(it.n),name:it.n,cat:it.c,p:it.p,g:it.g,alias:it.a,src:it.s,note:it.note,road:it.r,pons:it.pn}));
-D.pontoons.forEach(pt=>ALL.push({id:'ponton-'+slug(pt.n),name:pt.full||('Ponton '+pt.n),short:pt.n,cat:'ponton',p:pt.m,lines:pt.l,basin:pt.b,len:pt.len,road:pt.r,pass:pt.pass,root:pt.root,tip:pt.tip,approx:pt.approx,alias:['ponton '+pt.n,'quai '+pt.n].concat(pt.alias||[])}));
+D.pontoons.forEach(pt=>ALL.push({id:'ponton-'+slug(pt.n),name:pt.full||('Ponton '+pt.n),short:pt.n,cat:'ponton',p:pt.m,lines:pt.l,basin:pt.b,len:pt.len,road:pt.r,pass:pt.pass,root:pt.root,tip:pt.tip,approx:pt.approx,alias:['ponton '+pt.n].concat(pt.alias||[])}));
 ALL.forEach(o=>{o.key=norm(o.name);o.tk=toks(o.name);o.akeys=(o.alias||[]).map(norm)});
 const BYID=Object.fromEntries(ALL.map(o=>[o.id,o]));
+const DUPN=(()=>{const c={};ALL.forEach(o=>c[o.key]=(c[o.key]||0)+1);return new Set(Object.keys(c).filter(k=>c[k]>1))})();
 
 /* ---------- places (anneaux) sur les pontons ---------- */
 const PONS=ALL.filter(o=>o.cat==='ponton');
@@ -188,13 +189,13 @@ function berthPos(o,n){const c=cfg(o);if(!(n>=c.first&&n<=c.last))return null;co
  const side=c.sides==='2'?((n%2===1)===(c.odd==='g')?1:-1):(c.sides==='g'?1:-1);return {p:along(o,d,side),d,side,c}}
 function berthName(o,n){return 'Place '+o.short+(/^[A-Z]$/.test(o.short)?'':'-')+n}
 function makeBerth(o,n){const b=berthPos(o,n);if(!b)return null;return {id:'place-'+slug(o.short)+'-'+n,name:berthName(o,n),cat:'place',pon:o,num:n,p:b.p,d:b.d,side:b.side,c:b.c}}
-function parseBerth(q){const n=norm(q).replace(/\b(ponton|place|anneau|numero|num|no|de|du|la|l)\b/g,' ').replace(/\s+/g,' ').trim();
+function parseBerth(q){const n=norm(q).replace(/\bic(\d)/,'ic $1').replace(/\b(ponton|place|anneau|numero|num|no|de|du|la|l)\b/g,' ').replace(/\s+/g,' ').trim();
  const m=n.match(/^(ic (?:iv|i{1,3}))\s*(\d{1,3})$/)||n.match(/^([a-z])\s*(\d{1,3})$/)||n.match(/^(\d) (\d{1,3})$/)||n.match(/^([a-z][a-z ]{3,}?)\s*(\d{1,3})$/);
  if(!m||!PBY[m[1]])return null;const o=PBY[m[1]],num=+m[2];return makeBerth(o,num)||{out:true,pon:o,num,c:cfg(o)}}
 
 function lev(a,b){if(Math.abs(a.length-b.length)>2)return 9;const d=Array.from({length:a.length+1},(_,i)=>[i]);for(let j=1;j<=b.length;j++)d[0][j]=j;for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]==b[j-1]?0:1));return d[a.length][b.length]}
 function score(o,q,qt){
- if(o.cat==='ponton'){const m=q.replace(/^(ponton|pontons|quai)\s*/,'').replace(/^(de |du |l |la )+/,'').trim();if(m===norm(o.short))return 120;if(!m)return q.startsWith('ponton')?30:0;if(o.short.length<=2)return 0}
+ if(o.cat==='ponton'){const m=q.replace(/^pontons?\b\s*/,'').replace(/^(de |du |l |la )+/,'').trim();if(m===norm(o.short))return 120;if(q.replace(/^quai\s+/,'')===norm(o.short)&&q.startsWith('quai'))return 65;if(!m)return q.startsWith('ponton')?30:0;if(q.length>2&&norm(o.basin||'').includes(q))return 60;if(o.short.length<=2)return 0}
  if(o.key===q||o.akeys.includes(q))return 110;
  if(o.key.startsWith(q))return 90;
  if(o.akeys.some(a=>a.startsWith(q)))return 85;
@@ -205,15 +206,17 @@ function score(o,q,qt){
  return hit/qt.length>=.7?50*hit/qt.length:0;
 }
 let filter='all';
+// Mots de catégorie : « marinas », « pontons », « hôtels »… listent toute la catégorie.
+const CATQ={marina:'marina',marinas:'marina',residence:'marina',residences:'marina',ponton:'ponton',pontons:'ponton',quai:'quai',quais:'quai',hotel:'hotel',hotels:'hotel',commerce:'commerce',commerces:'commerce',magasin:'commerce',magasins:'commerce',service:'service',services:'service'};
 function search(q){
- const n=norm(q),qt=toks(q);
+ q=q.replace(/\b(ic)\s*(\d)\b/i,'$1 $2');const n=norm(q),qt=toks(q),cq=CATQ[n];
  let res=ALL.filter(o=>filter==='all'||o.cat===filter||(filter==='service'&&(o.cat==='hotel'||o.cat==='commerce')));
- if(n){res=res.map(o=>[score(o,n,qt),o]).filter(x=>x[0]>0).sort((a,b)=>b[0]-a[0]||a[1].name.localeCompare(b[1].name,'fr')).map(x=>x[1])}
+ if(n){res=res.map(o=>[Math.max(score(o,n,qt),cq&&o.cat===cq?95:0),o]).filter(x=>x[0]>0).sort((a,b)=>b[0]-a[0]||a[1].name.localeCompare(b[1].name,'fr')).map(x=>x[1])}
  else res=res.slice().sort((a,b)=>(a.cat==='ponton'&&b.cat==='ponton')?(a.short.length-b.short.length||a.short.localeCompare(b.short)):a.name.localeCompare(b.name,'fr',{numeric:true}));
  return res;
 }
 const listEl=document.getElementById('list'),detEl=document.getElementById('det'),qEl=document.getElementById('q');
-function sub(o){return o.cat==='ponton'?(o.basin||'Ponton'):(CAT[o.cat]+(o.road?' · '+o.road:''))}
+function sub(o){if(o.cat==='ponton')return o.basin||'Ponton';const z=DUPN.has(o.key)?zoneFor(o):'';return CAT[o.cat]+(z?' · '+z:'')+(o.road?' · '+o.road:'')}
 function renderList(){
  const q=qEl.value.trim();document.getElementById('clr').style.display=q?'block':'none';
  const res=search(q);detEl.style.display='none';document.getElementById('panel').classList.remove('detail');
@@ -221,8 +224,9 @@ function renderList(){
  if(bt&&!bt.out)pre='<button class="row" role="option" data-berth="'+esc(bt.id)+'"><span class="ico k-ponton">'+esc(bt.pon.short)+'</span><span><b>'+esc(bt.name)+'</b><small>'+esc(bt.pon.name)+' · '+(bt.side>0?'à gauche':'à droite')+' en partant du quai · ≈ '+Math.round(bt.d)+' m'+(bt.c.src==='estimation'?' (estimation)':'')+'</small></span></button>';
  else if(bt&&bt.out)pre='<div class="row" style="cursor:default"><span>Le '+esc(bt.pon.name.replace(/^Ponton/,'ponton'))+' va de la place '+bt.c.first+' à '+bt.c.last+(bt.c.src==='estimation'?' (estimation en attente du relevé terrain)':'')+'.</span></div>';
  if(pre&&!res.length){listEl.innerHTML=pre;return}
+ if(!res.length&&/^\d{1,3}$/.test(q)){listEl.innerHTML='<div class="row" style="cursor:default"><span>Pour une place, tapez la lettre ou le numéro du ponton puis le numéro de la place : «&nbsp;K'+esc(q)+'&nbsp;», «&nbsp;D'+esc(q)+'&nbsp;», «&nbsp;2 '+esc(q)+'&nbsp;».</span></div>';return}
  if(!res.length){listEl.innerHTML='<div class="row" style="cursor:default"><span>Aucun résultat pour «&nbsp;'+esc(q)+'&nbsp;». Essayez un nom partiel (ex. «&nbsp;naia&nbsp;», «&nbsp;ulysse&nbsp;») ou une lettre de ponton.</span></div>';return}
- listEl.innerHTML=pre+res.slice(0,80).map(o=>'<button class="row" role="option" data-id="'+esc(o.id)+'"><span class="ico k-'+o.cat+'">'+esc(o.cat==='ponton'?o.short:ICO[o.cat])+'</span><span><b>'+esc(o.name)+'</b><small>'+esc(sub(o))+'</small></span></button>').join('')+(res.length>80?'<div class="note" style="padding:8px 14px">'+(res.length-80)+' autres résultats : affinez la recherche.</div>':'');
+ const cap=q&&!CATQ[norm(q)]?80:200;listEl.innerHTML=pre+res.slice(0,cap).map(o=>'<button class="row" role="option" data-id="'+esc(o.id)+'"><span class="ico k-'+o.cat+'">'+esc(o.cat==='ponton'?o.short:ICO[o.cat])+'</span><span><b>'+esc(o.name)+'</b><small>'+esc(sub(o))+'</small></span></button>').join('')+(res.length>cap?'<div class="note" style="padding:8px 14px">'+(res.length-cap)+' autres résultats : affinez la recherche.</div>':'');
 }
 listEl.addEventListener('click',e=>{const bb=e.target.closest('[data-berth]');if(bb){const x=byHash(bb.dataset.berth);if(x)select(x,true);return}const b=e.target.closest('[data-id]');if(b)select(BYID[b.dataset.id],true)});
 function byHash(h){if(BYID[h])return BYID[h];const m=h.match(/^place-(.+)-(\d+)$/);if(!m)return null;const o=PONS.find(p=>slug(p.short)===m[1]);return o?makeBerth(o,+m[2]):null}
