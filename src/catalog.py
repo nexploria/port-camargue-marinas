@@ -61,8 +61,8 @@ P=[('La Marine','marina',(1272,370),[]),("L'Eurydice",'marina',(1522,500),['Eury
  ('Carburants – Quai Bonne Espérance','service',(1517,632),['Carburant','Station carburant','Gasoil','Essence','Fuel','Quai Bonne Espérance']),
  ('Quai avitaillement','service',(1610,625),['Avitaillement']),('Club House','service',(1302,483),[]),
  ('Parc à bateaux','service',(1195,398),['Parking bateaux','Stockage bateaux']),('Office du Tourisme','service',(2025,295),['Tourisme']),
- 
- ('Navette portuaire (Quai Escale)','service',(1268,522),['Navette','Bateau navette']),
+ ('Zone technique n°1','service',(1995,835),['Zone technique 1','Chantier']),('Zone technique n°2','service',(2050,712),['Zone technique 2']),
+ ('Zone technique n°3','service',(1975,760),['Zone technique 3']),('Navette portuaire (Quai Escale)','service',(1268,522),['Navette','Bateau navette']),
  ('Pompe de vidange','service',(1490,600),['Vidange','Eaux noires']),
  ('Poste de secours Plage Nord','service',(1845,208),['Secours','Plage Nord']),('Poste de secours Plage Sud','service',(1062,806),['Plage Sud']),
  ('Darse 1','quai',(1980,898),[]),('Darse 2','quai',(2100,645),[]),("Quai d'honneur",'quai',(1915,455),['Quai d\'Honneur']),
