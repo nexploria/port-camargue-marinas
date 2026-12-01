@@ -20,9 +20,9 @@ rename={'Marines de L\'Espiguette':'L\'Espiguette','MARINE DE ESPIGUETTE':None,'
  'Boules Camargue 2000':None,'Terrain de Pétanque':None,'Mini golf du Quai':'Mini-golf du Quai','Raquette Club Port Camargue':'Tennis – Raquette Club','Club House du RC Port Camargue':None,
  'Arpège':'Arpèges','Arpège I':'Arpèges I','Arpège II':'Arpèges II','Mehdorn':None,'Villa':None,'Park Transmed':'Transmed','Bloc Sanitaire Plaisance':None,
  'Espace Ludique Jean Lasserre':'Aire de jeux Jean Lasserre','Espace Ludique Le Trident':'Aire de jeux Le Trident','Résidence Le Catamaran':'Le Catamaran',
- 'Port Camargue École de Mer':'École de voile / UCPA','Thalassothérapie & Spa Thalazur':'Thalasso Thalazur','Oustau Camarguen':'Hôtel Oustau Camarguen','Le Spinaker':'Hôtel Le Spinaker',
+ 'Port Camargue École de Mer':'École de voile / UCPA','Thalassothérapie & Spa Thalazur':None,'Oustau Camarguen':None,'Le Spinaker':None,'SPI':None,
  'Cale de Mise à l\'Eau':'Cale de mise à l\'eau','Centre Commercial Camargue 2000':'Centre commercial Camargue 2000','Centre Commercial Plage Sud':'Centre commercial Plage Sud',
- 'Centre Commercial Le Trident':'Centre commercial Le Trident','Centre Commercial La Curieuse':'Centre commercial La Curieuse','Carrefour 2000':'Supermarché Carrefour 2000'}
+ 'Centre Commercial Le Trident':'Centre commercial Le Trident','Centre Commercial La Curieuse':'Centre commercial La Curieuse','Carrefour 2000':None}  # entreprises privées : visibles seulement comme pros abonnés
 aliases={'Ulysse I':['Les Marinas d\'Ulysse','Marina Ulysse'],'Ulysse II':['Les Marinas d\'Ulysse II'],'Le Levant':['Les Marinas du Levant','Les Marines du Levant'],
  'Hélios':['Marinas d\'Hélios','Helios'],'L\'Espiguette':['Marines de l\'Espiguette','Marina Espiguette'],'Lorelei':['Marinas Loreleï','Loreleï'],
  'Port Nautile':['Les Nautiles','Nautile'],'Les Marinas de la Plage I':['Les Marines de la Plage'],'Les Marinas de la Plage II':['Les Marines de la Plage II'],
@@ -56,7 +56,7 @@ P=[('La Marine','marina',(1272,370),[]),("L'Eurydice",'marina',(1522,500),['Eury
  ('Ulysse III','marina',(1745,925),[]),('Ulysse V','marina',(1705,1088),[]),('Les Goélands','marina',(1745,1035),['Goelands']),
  ('Les Marinas du Cap','marina',(1790,1100),['Marinas du Cap']),('Marinas Sud','marina',(1690,1210),['Les Marinas Sud']),
  ('Marinas Beach','marina',(1525,1225),[]),('Maeva','marina',(1450,1230),['Maéva']),('Le Foudroyant','marina',(1880,1040),[]),
- ('Hôtel Mercure','hotel',(1110,668),['Mercure']),('Brigade nautique','service',(1170,578),['Gendarmerie maritime']),
+ ('Brigade nautique','service',(1170,578),['Gendarmerie maritime']),
  ("Quai d'accueil",'service',(1212,522),['Accueil','Quai accueil','Ponton d\'accueil']),
  ('Carburants – Quai Bonne Espérance','service',(1517,632),['Carburant','Station carburant','Gasoil','Essence','Fuel','Quai Bonne Espérance']),
  ('Quai avitaillement','service',(1610,625),['Avitaillement']),('Club House','service',(1302,483),[]),
